@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Delegado Fútbol</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-container">
+    <!-- Barra superior: Nuevo partido + Cargar archivo de otro día -->
+    <header class="top-bar">
+      <button id="btn-nuevo-partido" class="btn-top btn-danger-outline">Nuevo Partido</button>
+      <span id="info-inicio" class="match-meta">Listo para iniciar</span>
+      <label class="btn-top btn-neutral-outline file-label" title="Cargar partido guardado">
+        📂 Cargar
+        <input type="file" id="input-load-match" accept=".json,.txt" hidden />
+      </label>
+    </header>
+
+    <!-- Bloque Cronómetro -->
+    <section class="timer-section">
+      <div class="period-badge" id="period-label">1ª PARTE</div>
+      <div id="clock-display" class="clock">00:00</div>
+      <div class="timer-controls">
+        <button id="btn-play-pause" class="btn-timer btn-play" aria-label="Play / Pause">▶</button>
+        <button id="btn-part-1" class="btn-timer btn-period active">1</button>
+        <button id="btn-part-2" class="btn-timer btn-period">2</button>
+      </div>
+    </section>
+
+    <!-- Marcador -->
+    <section class="scoreboard">
+      <div class="score-box">
+        <span id="score-local" class="score-num">0</span>
+      </div>
+      <div class="score-sep">-</div>
+      <div class="score-box">
+        <span id="score-visitante" class="score-num">0</span>
+      </div>
+    </section>
+
+    <!-- Columnas Local y Visitante (sin botón Resumen individual) -->
+    <main class="teams-grid">
+      <div class="team-card" data-team="local">
+        <h2 id="name-local" class="team-title">Local</h2>
+        <div class="team-actions">
+          <button class="btn-action btn-goal" onclick="openEventModal('local', 'GOL')">⚽ Gol</button>
+          <button class="btn-action btn-yellow" onclick="openEventModal('local', 'AMARILLA')">🟨 Amarilla</button>
+          <button class="btn-action btn-red" onclick="openEventModal('local', 'ROJA')">🟥 Roja</button>
+          <button class="btn-action btn-sub" onclick="openSubModal('local')">🔄 Cambio</button>
+          <button class="btn-action btn-config" onclick="openConfigModal('local')">⚙️ Configurar</button>
+        </div>
+      </div>
+
+      <div class="team-card" data-team="visitante">
+        <h2 id="name-visitante" class="team-title">Visitante</h2>
+        <div class="team-actions">
+          <button class="btn-action btn-goal" onclick="openEventModal('visitante', 'GOL')">⚽ Gol</button>
+          <button class="btn-action btn-yellow" onclick="openEventModal('visitante', 'AMARILLA')">🟨 Amarilla</button>
+          <button class="btn-action btn-red" onclick="openEventModal('visitante', 'ROJA')">🟥 Roja</button>
+          <button class="btn-action btn-sub" onclick="openSubModal('visitante')">🔄 Cambio</button>
+          <button class="btn-action btn-config" onclick="openConfigModal('visitante')">⚙️ Configurar</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Botones Comunes inferiores: Resumen y Final -->
+    <footer class="bottom-global-bar">
+      <button id="btn-resumen-global" class="btn-global btn-summary-global">📋 Resumen</button>
+      <button id="btn-final-partido" class="btn-global btn-finish-global">🏁 Final</button>
+    </footer>
+  </div>
+
+  <!-- MODAL CONFIGURACIÓN -->
+  <div id="modal-config" class="modal hidden">
+    <div class="modal-content modal-full">
+      <div class="modal-header">
+        <h3 id="config-modal-title">Configurar Equipo</h3>
+        <button class="btn-close" onclick="closeModal('modal-config')">✕</button>
+      </div>
+
+      <div class="counters-bar">
+        <div id="counter-titulares" class="counter-pill">Titulares: 0/11</div>
+        <div id="counter-suplentes" class="counter-pill">Suplentes: 0/7</div>
+      </div>
+
+      <div class="modal-body">
+        <label class="field-label">Nombre del Equipo</label>
+        <input type="text" id="input-team-name" class="input-text" placeholder="Ej. Real Sporting" />
+
+        <div class="section-header">
+          <h4>Jugadores</h4>
+          <button type="button" id="btn-add-player" class="btn-add">+ Añadir</button>
+        </div>
+        <div id="players-list" class="dynamic-list"></div>
+
+        <div class="section-header">
+          <h4>Cuerpo Técnico</h4>
+          <button type="button" id="btn-add-staff" class="btn-add">+ Añadir</button>
+        </div>
+        <div id="staff-list" class="dynamic-list"></div>
+
+        <div class="backup-bar">
+          <button type="button" id="btn-export-roster" class="btn-secondary-sm">💾 Guardar Plantilla (.json)</button>
+          <label class="btn-secondary-sm file-label">
+            📂 Cargar Plantilla
+            <input type="file" id="input-import-roster" accept=".json" hidden />
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-save-config" class="btn-primary-full">Guardar Configuración</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL GOL / AMARILLA / ROJA -->
+  <div id="modal-event" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="event-modal-title">Registrar Evento</h3>
+        <button class="btn-close" onclick="closeModal('modal-event')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="captured-time">Minuto capturado: <strong id="event-minute-display">00:00</strong></p>
+        <label class="field-label">Selecciona protagonista en campo:</label>
+        <div id="event-players-list" class="select-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-save-event" class="btn-primary-full" disabled>Guardar Evento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CAMBIOS -->
+  <div id="modal-sub" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="sub-modal-title">Realizar Cambio</h3>
+        <button class="btn-close" onclick="closeModal('modal-sub')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="captured-time">Minuto capturado: <strong id="sub-minute-display">00:00</strong></p>
+        <label class="field-label text-red">1. Sale del campo (Titular):</label>
+        <div id="sub-out-list" class="select-grid"></div>
+
+        <label class="field-label text-green" style="margin-top:12px;">2. Entra al campo (Suplente):</label>
+        <div id="sub-in-list" class="select-grid"></div>
+
+        <div id="sub-preview" class="sub-preview hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-save-sub" class="btn-primary-full" disabled>Guardar Cambio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RESUMEN -->
+  <div id="modal-summary" class="modal hidden">
+    <div class="modal-content modal-full">
+      <div class="modal-header">
+        <h3 id="summary-modal-title">Resumen del Partido</h3>
+        <button class="btn-close" onclick="closeModal('modal-summary')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="summary-header-info" class="summary-header-card"></div>
+        <div class="section-header">
+          <h4>Cronología (✏️ editar · 🗑️ borrar)</h4>
+        </div>
+        <div id="events-timeline-list" class="timeline-list"></div>
+      </div>
+      <div class="modal-footer footer-split">
+        <button type="button" id="btn-copy-summary" class="btn-secondary-full">📋 Copiar</button>
+        <button type="button" id="btn-download-summary" class="btn-primary-full">⬇️ Guardar .txt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR EVENTO -->
+  <div id="modal-edit-event" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Editar Evento</h3>
+        <button class="btn-close" onclick="closeModal('modal-edit-event')">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label">Parte del partido</label>
+        <select id="edit-event-period" class="input-text">
+          <option value="1">1ª Parte</option>
+          <option value="2">2ª Parte</option>
+        </select>
+
+        <div class="edit-time-row">
+          <div style="flex:1;">
+            <label class="field-label">Minuto (reloj)</label>
+            <input type="number" id="edit-event-min" min="0" max="130" class="input-text" />
+          </div>
+          <div style="flex:1;">
+            <label class="field-label">Segundo</label>
+            <input type="number" id="edit-event-sec" min="0" max="59" class="input-text" />
+          </div>
+        </div>
+
+        <label class="field-label">Descripción del evento</label>
+        <input type="text" id="edit-event-detail" class="input-text" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-save-edit-event" class="btn-primary-full">Guardar Cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
