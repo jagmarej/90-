@@ -12,14 +12,17 @@
 </head>
 <body>
   <div class="app-container">
-    <!-- Barra superior: Nuevo partido + Cargar archivo de otro día -->
+    <!-- Cabecera con Nuevo Partido, Ayuda y Cargar partido guardado -->
     <header class="top-bar">
       <button id="btn-nuevo-partido" class="btn-top btn-danger-outline">Nuevo Partido</button>
-      <span id="info-inicio" class="match-meta">Listo para iniciar</span>
-      <label class="btn-top btn-neutral-outline file-label" title="Cargar partido guardado">
-        📂 Cargar
-        <input type="file" id="input-load-match" accept=".json,.txt" hidden />
-      </label>
+      <span id="info-inicio" class="match-meta">Sin iniciar</span>
+      <div class="top-right-actions">
+        <button id="btn-help" class="btn-top btn-help-outline" title="Guía rápida">❓</button>
+        <label class="btn-top btn-neutral-outline file-label-top" title="Cargar partido guardado">
+          📂 Cargar
+          <input type="file" id="input-load-match" accept=".txt,.json" hidden />
+        </label>
+      </div>
     </header>
 
     <!-- Bloque Cronómetro -->
@@ -44,8 +47,9 @@
       </div>
     </section>
 
-    <!-- Columnas Local y Visitante (sin botón Resumen individual) -->
+    <!-- Columnas Local y Visitante -->
     <main class="teams-grid">
+      <!-- LOCAL -->
       <div class="team-card" data-team="local">
         <h2 id="name-local" class="team-title">Local</h2>
         <div class="team-actions">
@@ -57,6 +61,7 @@
         </div>
       </div>
 
+      <!-- VISITANTE -->
       <div class="team-card" data-team="visitante">
         <h2 id="name-visitante" class="team-title">Visitante</h2>
         <div class="team-actions">
@@ -69,14 +74,59 @@
       </div>
     </main>
 
-    <!-- Botones Comunes inferiores: Resumen y Final -->
-    <footer class="bottom-global-bar">
+    <!-- Botones Comunes Inferiores: Resumen y Final -->
+    <section class="bottom-global-bar">
       <button id="btn-resumen-global" class="btn-global btn-summary-global">📋 Resumen</button>
       <button id="btn-final-partido" class="btn-global btn-finish-global">🏁 Final</button>
-    </footer>
+    </section>
   </div>
 
-  <!-- MODAL CONFIGURACIÓN -->
+  <!-- MODAL AYUDA / GUÍA RÁPIDA -->
+  <div id="modal-help" class="modal hidden">
+    <div class="modal-content modal-full">
+      <div class="modal-header">
+        <h3>❓ Guía Rápida de Uso</h3>
+        <button class="btn-close" onclick="closeModal('modal-help')">✕</button>
+      </div>
+      <div class="modal-body help-body">
+        <div class="help-card">
+          <h4>📲 1. Instalar en el móvil (Sin internet)</h4>
+          <p><strong>Android (Chrome):</strong> Menú <code>⋮</code> &gt; <em>Instalar aplicación</em>.</p>
+          <p><strong>iPhone (Safari):</strong> Botón <em>Compartir</em> &gt; <em>Añadir a pantalla de inicio</em>.</p>
+        </div>
+
+        <div class="help-card">
+          <h4>⚙️ 2. Configurar equipos y plantillas</h4>
+          <p>Pulsa <strong>⚙️ Configurar</strong> en Local o Visitante. Añade jugadores con dorsal único y marca <strong>T</strong> (11 titulares) o <strong>S</strong> (7 suplentes). Sin marcar = desconvocado.</p>
+          <p>Las plantillas se guardan solas entre partidos y puedes compartirlas con <strong>💾 Guardar Plantilla</strong>.</p>
+        </div>
+
+        <div class="help-card">
+          <h4>⏱️ 3. Cronómetro y descuentos</h4>
+          <p><strong>▶ / ⏸:</strong> Usa el reloj interno del móvil (no se atrasa al bloquear pantalla).</p>
+          <p><strong>1 / 2:</strong> Inicia 1ª parte (<code>00:00</code>) o 2ª parte (<code>45:00</code>). Al llegar al minuto <strong>45</strong> o <strong>90</strong>, los números se ponen en <strong>rojo</strong> para el tiempo añadido.</p>
+        </div>
+
+        <div class="help-card">
+          <h4>⚽ 4. Goles, tarjetas y cambios</h4>
+          <p><strong>Gol:</strong> Elige el autor. Si es autogol, pulsa <strong>Propia puerta</strong> (se pondrá en rojo y sumará al rival).</p>
+          <p><strong>Amarilla / Roja:</strong> Tras roja directa o 2ª amarilla, el expulsado deja de aparecer en las listas.</p>
+          <p><strong>Cambio:</strong> Elige primero quién <em>sale</em> y luego quién <em>entra</em>.</p>
+        </div>
+
+        <div class="help-card">
+          <h4>📋 5. Resumen, editar y Final</h4>
+          <p>En <strong>📋 Resumen</strong> puedes editar (<code>✏️</code>) o borrar (<code>🗑️</code>) eventos y copiar el acta para WhatsApp.</p>
+          <p>Al pulsar <strong>🏁 Final</strong> se cierra el encuentro y se descarga el archivo <code>Delegado-AAAA-MM-DD.txt</code>, que podrás volver a abrir cualquier día con <strong>📂 Cargar</strong>.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary-full" onclick="closeModal('modal-help')">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIGURACIÓN DE EQUIPO -->
   <div id="modal-config" class="modal hidden">
     <div class="modal-content modal-full">
       <div class="modal-header">
@@ -95,18 +145,18 @@
 
         <div class="section-header">
           <h4>Jugadores</h4>
-          <button type="button" id="btn-add-player" class="btn-add">+ Añadir</button>
+          <button id="btn-add-player" class="btn-add">+ Añadir</button>
         </div>
         <div id="players-list" class="dynamic-list"></div>
 
         <div class="section-header">
           <h4>Cuerpo Técnico</h4>
-          <button type="button" id="btn-add-staff" class="btn-add">+ Añadir</button>
+          <button id="btn-add-staff" class="btn-add">+ Añadir</button>
         </div>
         <div id="staff-list" class="dynamic-list"></div>
 
         <div class="backup-bar">
-          <button type="button" id="btn-export-roster" class="btn-secondary-sm">💾 Guardar Plantilla (.json)</button>
+          <button id="btn-export-roster" class="btn-secondary-sm">💾 Guardar Plantilla (.json)</button>
           <label class="btn-secondary-sm file-label">
             📂 Cargar Plantilla
             <input type="file" id="input-import-roster" accept=".json" hidden />
@@ -115,7 +165,7 @@
       </div>
 
       <div class="modal-footer">
-        <button type="button" id="btn-save-config" class="btn-primary-full">Guardar Configuración</button>
+        <button id="btn-save-config" class="btn-primary-full">Guardar Configuración</button>
       </div>
     </div>
   </div>
@@ -133,7 +183,7 @@
         <div id="event-players-list" class="select-grid"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" id="btn-save-event" class="btn-primary-full" disabled>Guardar Evento</button>
+        <button id="btn-save-event" class="btn-primary-full" disabled>Guardar Evento</button>
       </div>
     </div>
   </div>
@@ -147,6 +197,7 @@
       </div>
       <div class="modal-body">
         <p class="captured-time">Minuto capturado: <strong id="sub-minute-display">00:00</strong></p>
+
         <label class="field-label text-red">1. Sale del campo (Titular):</label>
         <div id="sub-out-list" class="select-grid"></div>
 
@@ -156,12 +207,12 @@
         <div id="sub-preview" class="sub-preview hidden"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" id="btn-save-sub" class="btn-primary-full" disabled>Guardar Cambio</button>
+        <button id="btn-save-sub" class="btn-primary-full" disabled>Guardar Cambio</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL RESUMEN -->
+  <!-- MODAL RESUMEN COMÚN CON EDICIÓN Y BORRADO -->
   <div id="modal-summary" class="modal hidden">
     <div class="modal-content modal-full">
       <div class="modal-header">
@@ -170,14 +221,11 @@
       </div>
       <div class="modal-body">
         <div id="summary-header-info" class="summary-header-card"></div>
-        <div class="section-header">
-          <h4>Cronología (✏️ editar · 🗑️ borrar)</h4>
-        </div>
         <div id="events-timeline-list" class="timeline-list"></div>
       </div>
       <div class="modal-footer footer-split">
-        <button type="button" id="btn-copy-summary" class="btn-secondary-full">📋 Copiar</button>
-        <button type="button" id="btn-download-summary" class="btn-primary-full">⬇️ Guardar .txt</button>
+        <button id="btn-copy-summary" class="btn-secondary-full">📋 Copiar</button>
+        <button id="btn-download-summary" class="btn-primary-full">⬇️ Guardar .txt</button>
       </div>
     </div>
   </div>
@@ -190,7 +238,7 @@
         <button class="btn-close" onclick="closeModal('modal-edit-event')">✕</button>
       </div>
       <div class="modal-body">
-        <label class="field-label">Parte del partido</label>
+        <label class="field-label">Parte</label>
         <select id="edit-event-period" class="input-text">
           <option value="1">1ª Parte</option>
           <option value="2">2ª Parte</option>
@@ -199,19 +247,19 @@
         <div class="edit-time-row">
           <div style="flex:1;">
             <label class="field-label">Minuto (reloj)</label>
-            <input type="number" id="edit-event-min" min="0" max="130" class="input-text" />
+            <input type="number" id="edit-event-min" class="input-text" min="0" max="130" />
           </div>
           <div style="flex:1;">
             <label class="field-label">Segundo</label>
-            <input type="number" id="edit-event-sec" min="0" max="59" class="input-text" />
+            <input type="number" id="edit-event-sec" class="input-text" min="0" max="59" />
           </div>
         </div>
 
-        <label class="field-label">Descripción del evento</label>
+        <label class="field-label">Descripción del suceso</label>
         <input type="text" id="edit-event-detail" class="input-text" />
       </div>
       <div class="modal-footer">
-        <button type="button" id="btn-save-edit-event" class="btn-primary-full">Guardar Cambios</button>
+        <button id="btn-save-edit-event" class="btn-primary-full">Aplicar Cambios</button>
       </div>
     </div>
   </div>

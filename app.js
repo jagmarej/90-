@@ -77,7 +77,8 @@ function getExpelledIds(team) {
   const expelled = new Set();
 
   matchState.events.forEach(ev => {
-    if (ev.team !== team || !ev.personId) return;
+    const evTeam = ev.cardTeam || ev.team;
+    if (evTeam !== team || !ev.personId) return;
     if (ev.type === 'ROJA') {
       expelled.add(ev.personId);
     } else if (ev.type === 'AMARILLA') {
@@ -93,9 +94,14 @@ function getExpelledIds(team) {
 
 function getYellowCountForPerson(team, personId) {
   return matchState.events.filter(
-    ev => ev.team === team && ev.personId === personId && ev.type === 'AMARILLA'
+    ev => (ev.cardTeam || ev.team) === team && ev.personId === personId && ev.type === 'AMARILLA'
   ).length;
 }
+
+// --- BOTÓN AYUDA ---
+document.getElementById('btn-help').addEventListener('click', () => {
+  document.getElementById('modal-help').classList.remove('hidden');
+});
 
 // --- CRONÓMETRO ---
 function getElapsedSeconds() {
@@ -258,10 +264,7 @@ function downloadMatchArchive(dateObj = new Date()) {
 
   const fullContent =
     buildPlainSummaryText() +
-    `
-
-==================== DATOS_APP_DELEGADO ====================
-` +
+    `\n\n==================== DATOS_APP_DELEGADO ====================\n` +
     JSON.stringify(payload);
 
   const blob = new Blob([fullContent], { type: 'text/plain;charset=utf-8' });
@@ -514,7 +517,6 @@ document.getElementById('btn-add-staff').addEventListener('click', () => {
 });
 
 document.getElementById('btn-save-config').addEventListener('click', () => {
-  // Comprobación final de dorsales duplicados antes de guardar
   const seenDorsals = new Set();
   for (const p of tempConfigData.players) {
     if (p.dorsal !== '' && p.dorsal != null) {
@@ -588,7 +590,6 @@ function openEventModal(team, type) {
   const existingOwnGoalBtn = document.getElementById('btn-own-goal-toggle');
   if (existingOwnGoalBtn) existingOwnGoalBtn.remove();
 
-  // Filtrar jugadores en campo que NO estén expulsados (ni roja directa ni doble amarilla)
   const expelledIds = getExpelledIds(team);
   const onFieldPlayers = rosters[team].players.filter(
     p => p.status === 'T' && !expelledIds.has(p.id)
@@ -679,8 +680,6 @@ document.getElementById('btn-save-event').addEventListener('click', () => {
     detail = `ROJA DIRECTA (EXPULSIÓN) a ${selectedPerson}`;
   }
 
-  // Guardamos siempre `team` original para el seguimiento de tarjetas/expulsiones del jugador,
-  // y `scoreTeam` para acreditar el gol al marcador correcto en caso de propia puerta.
   matchState.events.push({
     id: `ev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     totalSeconds: capturedSeconds,
@@ -724,7 +723,6 @@ function openSubModal(team) {
 
   const expelledIds = getExpelledIds(team);
 
-  // Un jugador expulsado tampoco puede salir sustituido ni entrar
   const onField = rosters[team].players.filter(
     p => p.status === 'T' && !expelledIds.has(p.id)
   );
