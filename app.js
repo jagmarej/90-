@@ -480,7 +480,10 @@ function renderMainUI() {
 
   const isPenalties = matchState.period === 5;
   document.querySelectorAll('.btn-goal').forEach(btn => {
-    btn.textContent = isPenalties ? '🎯 Penalti' : '⚽ Gol';
+    const team = btn.closest('.team-card').dataset.team;
+    // En la tanda se muestra cuántos lleva lanzados cada equipo (marcados y fallados)
+    const taken = matchState.events.filter(e => e.type === 'PENALTI' && e.team === team).length;
+    btn.textContent = isPenalties ? `🎯 Penalti (${taken})` : '⚽ Gol';
   });
 
   document.getElementById('period-label').textContent = matchState.isFinished
