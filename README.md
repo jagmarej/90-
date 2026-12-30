@@ -54,7 +54,7 @@ Al pulsar cualquiera de los botones de cada equipo se captura automáticamente e
 * **⚽ Gol:** Selecciona al jugador en el campo que ha marcado. Si ha sido en propia meta, activa también el botón rojo **Propia puerta** para que el tanto sume automáticamente al marcador del rival. Si el equipo no tiene jugadores en la lista, puedes guardar el gol o el penalti sin elegir autor. Si los tiene, es obligatorio elegir (salvo propia puerta).
 * **🟨 Amarilla / 🟥 Roja:** Selecciona cualquier jugador convocado (titular, suplente o sustituido) o miembro del cuerpo técnico.
   * *Nota:* Si un jugador o técnico recibe **roja directa** o acumula **2 amarillas**, queda expulsado y desaparece automáticamente del resto de listas del partido.
-* **🔄 Cambio:** Puedes hacer hasta 7 a la vez. Elige los titulares que **salen** y los suplentes que **entran**: el primero que sale se cambia por el primero que entra, y así sucesivamente. Cada pareja queda como un evento propio, que puedes editar o borrar.
+* **🔄 Cambio:** Puedes hacer hasta 7 a la vez. Elige los titulares que **salen** y los suplentes que **entran**: el primero que sale se cambia por el primero que entra, y así sucesivamente. Cada pareja queda como un evento propio, que puedes editar o borrar. El botón muestra las **ventanas** usadas (máximo 3, o 4 con prórroga). Los cambios con el reloj parado no cuentan, y los guardados con menos de un minuto de diferencia son una sola ventana.
 
 ---
 

@@ -479,6 +479,10 @@ function renderMainUI() {
   }
 
   const isPenalties = matchState.period === 5;
+  document.querySelectorAll('.btn-sub').forEach(btn => {
+    const team = btn.closest('.team-card').dataset.team;
+    btn.textContent = isPenalties ? '🔄 Cambio' : `🔄 Cambio (${countSubWindows(matchState.events, team)}/${getMaxWindows()})`;
+  });
   document.querySelectorAll('.btn-goal').forEach(btn => {
     const team = btn.closest('.team-card').dataset.team;
     // En la tanda se muestra cuántos lleva lanzados cada equipo (marcados y fallados)
@@ -908,6 +912,7 @@ function openSubModal(team) {
     team,
     capturedSeconds,
     minuteLabel,
+    inPlay: matchState.isRunning,
     outs: [],
     ins: []
   };
@@ -956,6 +961,24 @@ function openSubModal(team) {
 
 const MAX_SUBS = 7;
 
+// Ventanas usadas: solo cuentan los cambios con el reloj en marcha.
+// Los guardados con menos de un minuto de diferencia son la misma ventana.
+function countSubWindows(events, team) {
+  let windows = 0;
+  let last = null;
+  events
+    .filter(e => e.type === 'CAMBIO' && e.team === team && e.inPlay !== false)
+    .sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds))
+    .forEach(e => {
+      if (!last || e.period !== last.period || e.totalSeconds - last.totalSeconds >= 60) {
+        windows++;
+        last = e;
+      }
+    });
+  return windows;
+}
+const getMaxWindows = () => (matchState.period >= 3 ? 4 : 3);
+
 // El orden de selección se ve en cada botón y decide las parejas
 function toggleSubPlayer(btn, player, list) {
   const i = list.findIndex(s => s.player === player);
@@ -984,7 +1007,13 @@ function updateSubPreview() {
   document.getElementById('btn-save-sub').disabled = total === 0 || outs.length !== ins.length;
 }
 document.getElementById('btn-save-sub').addEventListener('click', () => {
-  const { team, capturedSeconds, minuteLabel, outs, ins } = currentSubContext;
+  const { team, capturedSeconds, minuteLabel, inPlay, outs, ins } = currentSubContext;
+
+  // Aviso (sin bloquear) si este cambio abre una ventana de más
+  const draft = { type: 'CAMBIO', team, period: matchState.period, totalSeconds: capturedSeconds, inPlay };
+  const windows = countSubWindows([...matchState.events, draft], team);
+  if (windows > getMaxWindows() && windows > countSubWindows(matchState.events, team) &&
+      !confirm(`Sería la ventana ${windows} de ${getMaxWindows()}. ¿Guardar de todos modos?`)) return;
 
   // Un evento por pareja, para poder editar o borrar cada cambio por separado
   outs.forEach(({ player: playerOut }, i) => {
@@ -996,6 +1025,7 @@ document.getElementById('btn-save-sub').addEventListener('click', () => {
       period: matchState.period,
       team,
       type: 'CAMBIO',
+      inPlay,
       playerOutId: playerOut.id,
       playerInId: playerIn.id,
       detail: `CAMBIO: Sale #${playerOut.dorsal} ${playerOut.name} ➔ Entra #${playerIn.dorsal} ${playerIn.name}`
@@ -1003,6 +1033,7 @@ document.getElementById('btn-save-sub').addEventListener('click', () => {
   });
 
   saveMatch();
+  renderMainUI();
   closeModal('modal-sub');
 });
 
