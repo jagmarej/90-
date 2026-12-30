@@ -101,6 +101,7 @@
         <div class="help-card">
           <h4>⚙️ 2. Configurar equipos y plantillas</h4>
           <p>Pulsa <strong>⚙️ Configurar</strong> en Local o Visitante. Añade jugadores con dorsal único y marca <strong>T</strong> (11 titulares) o <strong>S</strong> (7 suplentes). Sin marcar = desconvocado.</p>
+          <p>Elige la demarcación de cada jugador y ordena por dorsal o por demarcación; las listas de eventos y cambios siguen ese orden. <strong>Agrupar T/S</strong> pone titulares, suplentes y desconvocados.</p>
           <p><strong>Cuerpo técnico:</strong> <strong>E</strong> = Entrenador, <strong>D</strong> = Delegado, <strong>S</strong> = 2º Entrenador, <strong>F</strong> = Fisio.</p>
           <p>Las plantillas se guardan solas entre partidos y puedes compartirlas con <strong>💾 Guardar Plantilla</strong>.</p>
         </div>
@@ -155,6 +156,11 @@
         <div class="section-header">
           <h4>Jugadores</h4>
           <button id="btn-add-player" class="btn-add">+ Añadir</button>
+        </div>
+        <div class="summary-filters">
+          <button type="button" id="btn-sort-dorsal" class="btn-secondary-sm">Por dorsal</button>
+          <button type="button" id="btn-sort-pos" class="btn-secondary-sm">Por demarcación</button>
+          <button type="button" id="btn-sort-group" class="btn-secondary-sm">Agrupar T/S</button>
         </div>
         <div id="players-list" class="dynamic-list"></div>
 

@@ -27,6 +27,9 @@ A partir de ese momento tendrás el icono **90'** en tu pantalla y la app funcio
    * Marca **`T`** para los **11 Titulares** (el contador superior se pondrá en verde al llegar a `11/11`).
    * Marca **`S`** para los **7 Suplentes** (`7/7`).
    * Deja ambos sin marcar para los **Desconvocados**.
+* **Demarcación:** `POR` portero, `LAD`/`LAI` lateral, `CED`/`CEI` central, `PVD`/`PVI` pivote, `MCD`/`MCI` mediocentro, `EXD`/`EXI` extremo, `MOD`/`MOI` medio ofensivo, `DCD`/`DCI` delantero (la última letra indica derecho o izquierdo).
+* **Ordenar:** por dorsal o por demarcación; las listas de eventos y cambios siguen ese orden. **Agrupar T/S** muestra titulares, suplentes y desconvocados.
+
 4. Pulsa **+ Añadir** en *Cuerpo Técnico* y selecciona su cargo: **`E`** (Entrenador), **`D`** (Delegado), **`S`** (2º Entrenador) o **`F`** (Fisio).
 5. Pulsa **Guardar Configuración**.
 

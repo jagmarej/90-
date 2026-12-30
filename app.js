@@ -191,10 +191,26 @@ const picked = id => {
   return sel.value === '' ? null : sel.people[sel.value];
 };
 
+// Demarcaciones en el orden en que se listan
+const POSITIONS = ['POR', 'LAD', 'LAI', 'CED', 'CEI', 'PVD', 'PVI', 'MCD', 'MCI', 'EXD', 'EXI', 'MOD', 'MOI', 'DCD', 'DCI'];
+
+// Ordena por dorsal o demarcación; con "grouped": titulares, suplentes y desconvocados
+function sortPlayers(players, sortBy, grouped = false) {
+  const dorsal = p => Number(p.dorsal) || 999;
+  const pos = p => (POSITIONS.indexOf(p.pos) + 1) || 99;
+  const status = p => ({ T: 0, S: 1 })[p.status] ?? 2;
+  return [...players].sort((a, b) =>
+    (grouped ? status(a) - status(b) : 0) ||
+    (sortBy === 'pos' ? pos(a) - pos(b) : 0) ||
+    (dorsal(a) - dorsal(b)));
+}
+const rosterSorted = team => sortPlayers(rosters[team].players, rosters[team].sortBy);
+const posTag = p => (POSITIONS.includes(p.pos) ? ` · ${p.pos}` : '');
+
 function groupPeople(team, withBench, withStaff) {
   const on = getOnField(team);
   const used = getSubbedIds(team);
-  const players = rosters[team].players;
+  const players = rosterSorted(team);
   const groups = [['Titulares', players.filter(p => on.has(p.id))]];
   if (withBench) {
     groups.push(
@@ -203,7 +219,7 @@ function groupPeople(team, withBench, withStaff) {
     );
   }
   const result = groups.map(([title, list]) =>
-    [title, list.map(p => ({ id: p.id, name: playerLabel(p) + cardMark(team, p.id), label: playerLabel(p) }))]);
+    [title, list.map(p => ({ id: p.id, name: playerLabel(p) + posTag(p) + cardMark(team, p.id), label: playerLabel(p) }))]);
   if (withStaff) {
     result.push(['Cuerpo técnico', rosters[team].staff.map(t => (
       { id: t.id, name: (t.name || 'Sin nombre') + cardMark(team, t.id), label: `[${ROLE_NAMES[t.role]}] ${t.name}` }))]);
@@ -570,6 +586,10 @@ function renderConfigLists() {
         onchange="updatePlayerField(${idx}, 'dorsal', this.value, this)" />
       <input type="text" class="input-name" placeholder="Nombre jugador" value="${esc(p.name)}"
         onchange="updatePlayerField(${idx}, 'name', this.value)" />
+      <select class="input-pos" aria-label="Demarcación" onchange="updatePlayerField(${idx}, 'pos', this.value)">
+        <option value="">—</option>
+        ${POSITIONS.map(x => `<option ${p.pos === x ? 'selected' : ''}>${x}</option>`).join('')}
+      </select>
       <button type="button" class="role-btn ${p.status === 'T' ? 'active-t' : ''}"
         onclick="togglePlayerStatus(${idx}, 'T')">T</button>
       <button type="button" class="role-btn ${p.status === 'S' ? 'active-s' : ''}"
@@ -578,6 +598,11 @@ function renderConfigLists() {
     `;
     playersContainer.appendChild(row);
   });
+
+  const sortBy = tempConfigData.sortBy || 'dorsal';
+  document.getElementById('btn-sort-dorsal').classList.toggle('active', sortBy === 'dorsal');
+  document.getElementById('btn-sort-pos').classList.toggle('active', sortBy === 'pos');
+  document.getElementById('btn-sort-group').classList.toggle('active', !!tempConfigData.grouped);
 
   const titEl = document.getElementById('counter-titulares');
   const supEl = document.getElementById('counter-suplentes');
@@ -609,6 +634,14 @@ function renderConfigLists() {
     staffContainer.appendChild(row);
   });
 }
+
+function applySort() {
+  tempConfigData.players = sortPlayers(tempConfigData.players, tempConfigData.sortBy, tempConfigData.grouped);
+  renderConfigLists();
+}
+document.getElementById('btn-sort-dorsal').addEventListener('click', () => { tempConfigData.sortBy = 'dorsal'; applySort(); });
+document.getElementById('btn-sort-pos').addEventListener('click', () => { tempConfigData.sortBy = 'pos'; applySort(); });
+document.getElementById('btn-sort-group').addEventListener('click', () => { tempConfigData.grouped = !tempConfigData.grouped; applySort(); });
 
 window.sanitizeDorsal = (inputEl) => {
   inputEl.value = inputEl.value.replace(/[^0-9]/g, '');
@@ -700,6 +733,7 @@ document.getElementById('btn-save-config').addEventListener('click', () => {
 
   tempConfigData.name = document.getElementById('input-team-name').value.trim() ||
     (currentConfigTeam === 'local' ? 'Local' : 'Visitante');
+  tempConfigData.players = sortPlayers(tempConfigData.players, tempConfigData.sortBy, tempConfigData.grouped);
   rosters[currentConfigTeam] = tempConfigData;
   saveRosters();
   renderMainUI();
@@ -931,10 +965,10 @@ function openSubModal(team) {
 
   const onIds = getOnField(team);
   const used = getSubbedIds(team);
-  const onField = rosters[team].players.filter(
+  const onField = rosterSorted(team).filter(
     p => onIds.has(p.id) && !expelledIds.has(p.id)
   );
-  const bench = rosters[team].players.filter(
+  const bench = rosterSorted(team).filter(
     p => p.status === 'S' && !onIds.has(p.id) && !used.has(p.id) && !expelledIds.has(p.id)
   );
 
@@ -942,7 +976,7 @@ function openSubModal(team) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'player-chip';
-    btn.textContent = `#${p.dorsal || '-'} ${p.name}` + cardMark(team, p.id);
+    btn.textContent = `#${p.dorsal || '-'} ${p.name}` + posTag(p) + cardMark(team, p.id);
     btn.onclick = () => toggleSubPlayer(btn, p, currentSubContext.outs);
     outList.appendChild(btn);
   });
@@ -951,7 +985,7 @@ function openSubModal(team) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'player-chip';
-    btn.textContent = `#${p.dorsal || '-'} ${p.name}` + cardMark(team, p.id);
+    btn.textContent = `#${p.dorsal || '-'} ${p.name}` + posTag(p) + cardMark(team, p.id);
     btn.onclick = () => toggleSubPlayer(btn, p, currentSubContext.ins);
     inList.appendChild(btn);
   });

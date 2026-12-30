@@ -757,3 +757,14 @@ body.locked #btn-lock {
   border-color: var(--primary);
   color: white;
 }
+
+.input-pos {
+  width: 62px;
+  flex-shrink: 0;
+  padding: 8px 2px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8rem;
+}
