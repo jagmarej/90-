@@ -136,6 +136,16 @@ function getPeople(team, withStaff) {
   return list;
 }
 
+const GOAL_TYPES = ['Falta', 'Córner', 'Penalti', 'Organizado', 'Transición', 'Intercepción'];
+
+// Pone, cambia o quita el tipo de gol, siempre antes del marcador "(1-0)"
+function setGoalType(detail, goalType) {
+  const tag = (detail.match(/\s*\(\d+-\d+\)$/) || [''])[0];
+  const base = detail.slice(0, detail.length - tag.length)
+    .replace(new RegExp(` · (${GOAL_TYPES.join('|')})$`), '');
+  return base + (goalType ? ` · ${goalType}` : '') + tag;
+}
+
 function buildDetail(ev, person) {
   if (ev.type === 'PENALTI') return `PENALTI ${ev.scored ? 'MARCADO' : 'FALLADO'} por ${person}`;
   if (ev.type === 'GOL') {
@@ -734,7 +744,8 @@ function openEventModal(team, type) {
     selectedPerson: null,
     selectedPersonId: null,
     isOwnGoal: false,
-    isMissed: false
+    isMissed: false,
+    goalType: ''
   };
 
   document.getElementById('event-modal-title').textContent =
@@ -765,6 +776,23 @@ function openEventModal(team, type) {
       btn.onclick = () => selectEventPerson(btn, p.label, p.id);
       listEl.appendChild(btn);
     });
+  });
+
+  document.getElementById('goal-type-group').hidden = type !== 'GOL';
+  const typeList = document.getElementById('goal-type-list');
+  typeList.innerHTML = '';
+  GOAL_TYPES.forEach(name => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'player-chip';
+    btn.textContent = name;
+    btn.onclick = () => {
+      // Un segundo toque lo desmarca: el tipo es opcional
+      currentEventContext.goalType = currentEventContext.goalType === name ? '' : name;
+      typeList.querySelectorAll('button').forEach(b =>
+        b.classList.toggle('selected', b.textContent === currentEventContext.goalType));
+    };
+    typeList.appendChild(btn);
   });
 
   if (type === 'GOL') {
@@ -844,7 +872,11 @@ document.getElementById('btn-save-event').addEventListener('click', () => {
     detail = `ROJA DIRECTA (EXPULSIÓN) a ${selectedPerson}`;
   }
 
+  const goalType = type === 'GOL' ? currentEventContext.goalType : '';
+  if (goalType) detail = setGoalType(detail, goalType);
+
   matchState.events.push({
+    goalType,
     id: `ev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     totalSeconds: capturedSeconds,
     minuteLabel,
@@ -873,8 +905,8 @@ function openSubModal(team) {
     team,
     capturedSeconds,
     minuteLabel,
-    playerOut: null,
-    playerIn: null
+    outs: [],
+    ins: []
   };
 
   document.getElementById('sub-modal-title').textContent = `Cambio - ${rosters[team].name}`;
@@ -903,12 +935,7 @@ function openSubModal(team) {
     btn.type = 'button';
     btn.className = 'player-chip';
     btn.textContent = `#${p.dorsal || '-'} ${p.name}` + cardMark(team, p.id);
-    btn.onclick = () => {
-      document.querySelectorAll('#sub-out-list .player-chip').forEach(b => b.classList.remove('selected'));
-      btn.classList.add('selected');
-      currentSubContext.playerOut = p;
-      updateSubPreview();
-    };
+    btn.onclick = () => toggleSubPlayer(btn, p, currentSubContext.outs);
     outList.appendChild(btn);
   });
 
@@ -917,41 +944,59 @@ function openSubModal(team) {
     btn.type = 'button';
     btn.className = 'player-chip';
     btn.textContent = `#${p.dorsal || '-'} ${p.name}` + cardMark(team, p.id);
-    btn.onclick = () => {
-      document.querySelectorAll('#sub-in-list .player-chip').forEach(b => b.classList.remove('selected'));
-      btn.classList.add('selected');
-      currentSubContext.playerIn = p;
-      updateSubPreview();
-    };
+    btn.onclick = () => toggleSubPlayer(btn, p, currentSubContext.ins);
     inList.appendChild(btn);
   });
 
   document.getElementById('modal-sub').classList.remove('hidden');
 }
 
-function updateSubPreview() {
-  const { playerOut, playerIn } = currentSubContext;
-  if (playerOut && playerIn) {
-    const preview = document.getElementById('sub-preview');
-    preview.innerHTML = `🔴 Sale: <strong>#${playerOut.dorsal} ${esc(playerOut.name)}</strong><br>🟢 Entra: <strong>#${playerIn.dorsal} ${esc(playerIn.name)}</strong>`;
-    preview.classList.remove('hidden');
-    document.getElementById('btn-save-sub').disabled = false;
+const MAX_SUBS = 7;
+
+// El orden de selección se ve en cada botón y decide las parejas
+function toggleSubPlayer(btn, player, list) {
+  const i = list.findIndex(s => s.player === player);
+  if (i >= 0) {
+    list[i].btn.textContent = list[i].text;
+    list[i].btn.classList.remove('selected');
+    list.splice(i, 1);
+  } else {
+    if (list.length >= MAX_SUBS) return alert(`Máximo ${MAX_SUBS} cambios a la vez.`);
+    list.push({ player, btn, text: btn.textContent });
+    btn.classList.add('selected');
   }
+  list.forEach((s, n) => { s.btn.textContent = `${n + 1}º · ${s.text}`; });
+  updateSubPreview();
 }
 
+function updateSubPreview() {
+  const { outs, ins } = currentSubContext;
+  const preview = document.getElementById('sub-preview');
+  const total = Math.max(outs.length, ins.length);
+  const name = s => (s ? `<strong>#${esc(s.player.dorsal)} ${esc(s.player.name)}</strong>` : '<em>falta elegir</em>');
+  preview.innerHTML = Array.from({ length: total }, (_, i) =>
+    `${i + 1}º 🔴 ${name(outs[i])} ➔ 🟢 ${name(ins[i])}`).join('<br>');
+  preview.classList.toggle('hidden', total === 0);
+  // Solo se guarda si cada jugador que sale tiene su relevo
+  document.getElementById('btn-save-sub').disabled = total === 0 || outs.length !== ins.length;
+}
 document.getElementById('btn-save-sub').addEventListener('click', () => {
-  const { team, capturedSeconds, minuteLabel, playerOut, playerIn } = currentSubContext;
+  const { team, capturedSeconds, minuteLabel, outs, ins } = currentSubContext;
 
-  matchState.events.push({
-    id: `ev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    totalSeconds: capturedSeconds,
-    minuteLabel,
-    period: matchState.period,
-    team,
-    type: 'CAMBIO',
-    playerOutId: playerOut.id,
-    playerInId: playerIn.id,
-    detail: `CAMBIO: Sale #${playerOut.dorsal} ${playerOut.name} ➔ Entra #${playerIn.dorsal} ${playerIn.name}`
+  // Un evento por pareja, para poder editar o borrar cada cambio por separado
+  outs.forEach(({ player: playerOut }, i) => {
+    const playerIn = ins[i].player;
+    matchState.events.push({
+      id: `ev_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+      totalSeconds: capturedSeconds,
+      minuteLabel,
+      period: matchState.period,
+      team,
+      type: 'CAMBIO',
+      playerOutId: playerOut.id,
+      playerInId: playerIn.id,
+      detail: `CAMBIO: Sale #${playerOut.dorsal} ${playerOut.name} ➔ Entra #${playerIn.dorsal} ${playerIn.name}`
+    });
   });
 
   saveMatch();
@@ -961,7 +1006,20 @@ document.getElementById('btn-save-sub').addEventListener('click', () => {
 // --- RESUMEN COMÚN + EDITAR / BORRAR ---
 document.getElementById('btn-resumen-global').addEventListener('click', openSummaryModal);
 
+// Filtro del resumen: 'todo', 'local' o 'visitante'
+let summaryFilter = 'todo';
+// Un gol en propia puerta aparece en los dos equipos: quien lo marca y quien lo recibe
+const matchesFilter = (ev, filter) => filter === 'todo' || ev.team === filter || ev.cardTeam === filter;
+
+document.querySelectorAll('#summary-filters button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    summaryFilter = btn.dataset.filter;
+    renderSummaryTimeline();
+  });
+});
+
 function openSummaryModal() {
+  summaryFilter = 'todo';
   renderSummaryTimeline();
   document.getElementById('modal-summary').classList.remove('hidden');
 }
@@ -982,7 +1040,14 @@ function renderSummaryTimeline() {
   const container = document.getElementById('events-timeline-list');
   container.innerHTML = '';
 
-  const sorted = [...matchState.events]
+  document.querySelectorAll('#summary-filters button').forEach(btn => {
+    const f = btn.dataset.filter;
+    btn.textContent = f === 'todo' ? 'Todo' : f === 'local' ? localName : visitName;
+    btn.classList.toggle('active', f === summaryFilter);
+  });
+
+  const sorted = matchState.events
+    .filter(ev => matchesFilter(ev, summaryFilter))
     .sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds));
 
   if (sorted.length === 0) {
@@ -1043,6 +1108,17 @@ window.openEditEventModal = (eventId) => {
   document.getElementById('edit-person-label').textContent = isSub ? 'Sale' : 'Jugador / técnico';
   document.getElementById('edit-in-group').hidden = !isSub;
 
+  const typeSelect = document.getElementById('edit-goal-type');
+  document.getElementById('edit-goal-group').hidden = ev.type !== 'GOL';
+  typeSelect.innerHTML = '';
+  typeSelect.add(new Option('— Sin indicar —', ''));
+  GOAL_TYPES.forEach(name => typeSelect.add(new Option(name, name)));
+  typeSelect.value = ev.goalType || '';
+  typeSelect.onchange = () => {
+    const input = document.getElementById('edit-event-detail');
+    input.value = setGoalType(input.value, typeSelect.value);
+  };
+
   const refresh = () => {
     const person = picked('edit-event-person');
     const input = document.getElementById('edit-event-detail');
@@ -1052,6 +1128,7 @@ window.openEditEventModal = (eventId) => {
       if (out && inn) input.value = `CAMBIO: Sale ${out.label} ➔ Entra ${inn.label}`;
     } else if (person) {
       input.value = buildDetail(ev, person.label);
+      if (ev.type === 'GOL') input.value = setGoalType(input.value, typeSelect.value);
     }
   };
   document.getElementById('edit-event-person').onchange = refresh;
@@ -1096,6 +1173,10 @@ document.getElementById('btn-save-edit-event').addEventListener('click', () => {
     ev.detail = newDetail;
   }
 
+  if (ev.type === 'GOL') {
+    ev.goalType = document.getElementById('edit-goal-type').value;
+    ev.detail = setGoalType(ev.detail, ev.goalType);
+  }
   recalculateScoreAndGoalLabels();
   saveMatch();
   renderMainUI();
@@ -1103,7 +1184,7 @@ document.getElementById('btn-save-edit-event').addEventListener('click', () => {
   closeModal('modal-edit-event');
 });
 
-function buildPlainSummaryText() {
+function buildPlainSummaryText(filter = 'todo') {
   const localName = rosters.local.name || 'Local';
   const visitName = rosters.visitante.name || 'Visitante';
   const fechaInicio = matchState.startDateFormatted || new Date().toLocaleString('es-ES');
@@ -1120,10 +1201,11 @@ function buildPlainSummaryText() {
   lines.push(
     `Encuentro: ${localName} ${scoreText('local')} - ${scoreText('visitante')} ${visitName}`,
     `--------------------------------------------------`,
-    `CRONOLOGÍA:`
+    filter === 'todo' ? `CRONOLOGÍA:` : `CRONOLOGÍA DE ${(filter === 'local' ? localName : visitName).toUpperCase()}:`
   );
 
-  const sorted = [...matchState.events]
+  const sorted = matchState.events
+    .filter(ev => matchesFilter(ev, filter))
     .sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds));
 
   if (sorted.length === 0) {
@@ -1139,7 +1221,7 @@ function buildPlainSummaryText() {
 }
 
 document.getElementById('btn-copy-summary').addEventListener('click', () => {
-  const text = buildPlainSummaryText();
+  const text = buildPlainSummaryText(summaryFilter);
   navigator.clipboard.writeText(text).then(() => alert('Resumen copiado al portapapeles'));
 });
 

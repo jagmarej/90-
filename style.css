@@ -737,3 +737,23 @@ body.locked #btn-lock {
   z-index: 250;
   touch-action: none;
 }
+
+.summary-filters {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.summary-filters button {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+
+.summary-filters button.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: white;
+}

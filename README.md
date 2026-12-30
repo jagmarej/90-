@@ -50,10 +50,11 @@ A partir de ese momento tendrás el icono **90'** en tu pantalla y la app funcio
 
 Al pulsar cualquiera de los botones de cada equipo se captura automáticamente el minuto exacto:
 
+* **Tipo de gol (opcional):** Falta, Córner, Penalti, Organizado, Transición o Intercepción. Un segundo toque lo desmarca.
 * **⚽ Gol:** Selecciona al jugador en el campo que ha marcado. Si ha sido en propia meta, activa también el botón rojo **Propia puerta** para que el tanto sume automáticamente al marcador del rival. Si el equipo no tiene jugadores en la lista, puedes guardar el gol o el penalti sin elegir autor. Si los tiene, es obligatorio elegir (salvo propia puerta).
 * **🟨 Amarilla / 🟥 Roja:** Selecciona cualquier jugador convocado (titular, suplente o sustituido) o miembro del cuerpo técnico.
   * *Nota:* Si un jugador o técnico recibe **roja directa** o acumula **2 amarillas**, queda expulsado y desaparece automáticamente del resto de listas del partido.
-* **🔄 Cambio:** Elige primero el jugador titular que **sale** y después el suplente que **entra**. Al guardar, el jugador entrante pasa a estar disponible para futuros goles o tarjetas.
+* **🔄 Cambio:** Puedes hacer hasta 7 a la vez. Elige los titulares que **salen** y los suplentes que **entran**: el primero que sale se cambia por el primero que entra, y así sucesivamente. Cada pareja queda como un evento propio, que puedes editar o borrar.
 
 ---
 
@@ -62,6 +63,7 @@ Al pulsar cualquiera de los botones de cada equipo se captura automáticamente e
 * **📋 Resumen:** Muestra toda la cronología ordenada por minutos. Desde aquí puedes:
   * **Editar (`✏️`):** Corregir el jugador, la parte, el minuto/segundo o el texto de cualquier evento.
   * **Borrar (`🗑️`):** Eliminar una acción errónea (recalcula el marcador y revierte cambios automáticamente).
+  * **Filtrar:** muestra los eventos del equipo local, del visitante o **Todo**. **Copiar** respeta el filtro; el archivo `.txt` guarda siempre el partido completo.
   * **📋 Copiar:** Copia el acta en texto plano para pegarla directamente en un grupo de WhatsApp.
 * **🏁 Final:** Detiene el cronómetro, marca el partido como finalizado y descarga automáticamente en el teléfono el archivo del encuentro con formato `90'-AAAA-MM-DD_HH-MM.txt`.
 * **📂 Cargar (arriba a la derecha):** Permite abrir en cualquier otro momento un archivo `90'-....txt` guardado anteriormente para revisar el acta dentro de la aplicación.
