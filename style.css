@@ -696,10 +696,26 @@ input[type="number"] {
   -webkit-touch-callout: none;
 }
 
-/* Se va rellenando durante los 3 segundos de pulsación */
+#btn-lock svg {
+  display: block;
+  margin: 0 auto;
+  pointer-events: none;
+}
+
+#btn-lock .icon-closed,
+body.locked #btn-lock .icon-open {
+  display: none;
+}
+
+body.locked #btn-lock .icon-closed {
+  display: block;
+  color: var(--yellow);
+}
+
+/* Se va rellenando durante los 2 segundos de pulsación */
 #btn-lock.pressing {
   background: linear-gradient(var(--primary), var(--primary)) left / 100% 100% no-repeat;
-  animation: lock-fill 3s linear;
+  animation: lock-fill 2s linear;
 }
 
 @keyframes lock-fill {

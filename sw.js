@@ -1,4 +1,4 @@
-const CACHE_NAME = 'delegado-futbol-v6';
+const CACHE_NAME = 'delegado-futbol-v7';
 const ASSETS = [
   './',
   './index.html',

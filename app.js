@@ -98,6 +98,18 @@ function getYellowCountForPerson(team, personId) {
   ).length;
 }
 
+// Marca de tarjetas que acompaña al nombre: 🟥 expulsado, 🟨 amonestado
+function cardMark(team, personId) {
+  if (getExpelledIds(team).has(personId)) return ' 🟥';
+  return getYellowCountForPerson(team, personId) ? ' 🟨' : '';
+}
+
+function eventIcon(ev) {
+  if (ev.type === 'AMARILLA') return ev.detail.startsWith('2ª') ? '🟨🟥' : '🟨';
+  if (ev.type === 'PENALTI') return ev.scored ? '🎯✅' : '🎯❌';
+  return { GOL: '⚽', ROJA: '🟥', CAMBIO: '🔄' }[ev.type] || '';
+}
+
 function getOnField(team) {
   const on = new Set(rosters[team].players.filter(p => p.status === 'T').map(p => p.id));
   [...matchState.events]
@@ -181,10 +193,10 @@ function groupPeople(team, withBench, withStaff) {
     );
   }
   const result = groups.map(([title, list]) =>
-    [title, list.map(p => ({ id: p.id, name: playerLabel(p), label: playerLabel(p) }))]);
+    [title, list.map(p => ({ id: p.id, name: playerLabel(p) + cardMark(team, p.id), label: playerLabel(p) }))]);
   if (withStaff) {
     result.push(['Cuerpo técnico', rosters[team].staff.map(t => (
-      { id: t.id, name: t.name || 'Sin nombre', label: `[${ROLE_NAMES[t.role]}] ${t.name}` }))]);
+      { id: t.id, name: (t.name || 'Sin nombre') + cardMark(team, t.id), label: `[${ROLE_NAMES[t.role]}] ${t.name}` }))]);
   }
   return result.filter(([, list]) => list.length);
 }
@@ -372,7 +384,7 @@ function downloadMatchArchive(dateObj = new Date()) {
   const hh = String(dateObj.getHours()).padStart(2, '0');
   const min = String(dateObj.getMinutes()).padStart(2, '0');
 
-  const fileName = `Delegado-${yyyy}-${mm}-${dd}_${hh}-${min}.txt`;
+  const fileName = `90'-${yyyy}-${mm}-${dd}_${hh}-${min}.txt`;
 
   const payload = {
     version: 1,
@@ -890,7 +902,7 @@ function openSubModal(team) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'player-chip';
-    btn.textContent = `#${p.dorsal || '-'} ${p.name}`;
+    btn.textContent = `#${p.dorsal || '-'} ${p.name}` + cardMark(team, p.id);
     btn.onclick = () => {
       document.querySelectorAll('#sub-out-list .player-chip').forEach(b => b.classList.remove('selected'));
       btn.classList.add('selected');
@@ -904,7 +916,7 @@ function openSubModal(team) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'player-chip';
-    btn.textContent = `#${p.dorsal || '-'} ${p.name}`;
+    btn.textContent = `#${p.dorsal || '-'} ${p.name}` + cardMark(team, p.id);
     btn.onclick = () => {
       document.querySelectorAll('#sub-in-list .player-chip').forEach(b => b.classList.remove('selected'));
       btn.classList.add('selected');
@@ -984,7 +996,7 @@ function renderSummaryTimeline() {
     card.className = 'event-card';
     card.innerHTML = `
       <div class="event-info">
-        <div class="event-meta-line">${ev.minuteLabel} · [${esc(teamLabel)}]</div>
+        <div class="event-meta-line">${eventIcon(ev)} ${ev.minuteLabel} · [${esc(teamLabel)}]</div>
         <div class="event-detail-line">${esc(ev.detail)}</div>
       </div>
       <div class="event-btns">
@@ -1240,14 +1252,13 @@ document.getElementById('btn-add-alert').addEventListener('click', () => {
 });
 document.getElementById('btn-test-alert').addEventListener('click', () => ring('Prueba de aviso'));
 
-// --- BLOQUEO DE PANTALLA (mantener pulsado 3 segundos) ---
+// --- BLOQUEO DE PANTALLA (mantener pulsado 2 segundos) ---
 const lockBtn = document.getElementById('btn-lock');
 let lockTimer = null;
 
 function toggleLock() {
   cancelLockPress();
   const locked = document.body.classList.toggle('locked');
-  lockBtn.textContent = locked ? '🔒' : '🔓';
   document.getElementById('lock-overlay').hidden = !locked;
   if (navigator.vibrate) navigator.vibrate(200);
 }
@@ -1260,7 +1271,7 @@ function cancelLockPress() {
 lockBtn.addEventListener('pointerdown', () => {
   cancelLockPress();
   lockBtn.classList.add('pressing');
-  lockTimer = setTimeout(toggleLock, 3000);
+  lockTimer = setTimeout(toggleLock, 2000);
 });
 ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => lockBtn.addEventListener(type, cancelLockPress));
 lockBtn.addEventListener('contextmenu', e => e.preventDefault());
