@@ -1239,3 +1239,28 @@ document.getElementById('btn-add-alert').addEventListener('click', () => {
   input.value = '';
 });
 document.getElementById('btn-test-alert').addEventListener('click', () => ring('Prueba de aviso'));
+
+// --- BLOQUEO DE PANTALLA (mantener pulsado 3 segundos) ---
+const lockBtn = document.getElementById('btn-lock');
+let lockTimer = null;
+
+function toggleLock() {
+  cancelLockPress();
+  const locked = document.body.classList.toggle('locked');
+  lockBtn.textContent = locked ? '🔒' : '🔓';
+  document.getElementById('lock-overlay').hidden = !locked;
+  if (navigator.vibrate) navigator.vibrate(200);
+}
+
+function cancelLockPress() {
+  clearTimeout(lockTimer);
+  lockBtn.classList.remove('pressing');
+}
+
+lockBtn.addEventListener('pointerdown', () => {
+  cancelLockPress();
+  lockBtn.classList.add('pressing');
+  lockTimer = setTimeout(toggleLock, 3000);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(type => lockBtn.addEventListener(type, cancelLockPress));
+lockBtn.addEventListener('contextmenu', e => e.preventDefault());

@@ -15,7 +15,9 @@
     <!-- Cabecera con Nuevo Partido, Ayuda y Cargar partido guardado -->
     <header class="top-bar">
       <button id="btn-nuevo-partido" class="btn-top btn-danger-outline">Nuevo Partido</button>
-      <span class="match-meta"></span>
+      <span class="match-meta">
+        <button type="button" id="btn-lock" class="btn-top" aria-label="Mantener 3 segundos para bloquear o desbloquear">🔓</button>
+      </span>
       <div class="top-right-actions">
         <button id="btn-help" class="btn-top btn-help-outline" title="Guía rápida">❓</button>
         <label class="btn-top btn-neutral-outline file-label-top" title="Cargar partido guardado">
@@ -109,6 +111,7 @@
           <p><strong>Botones de fase:</strong> con el reloj parado, el izquierdo vuelve a la fase anterior (recuperando su tiempo) y el derecho pasa a la siguiente. El reloj empieza en <code>45:00</code>, <code>90:00</code> o <code>105:00</code> y se para solo en <code>60:00</code>, <code>105:00</code>, <code>115:00</code> y <code>130:00</code>. El añadido sale en <strong>rojo</strong>. <strong>Nuevo Partido</strong> vuelve a <code>00:00</code>.</p>
           <p><strong>Penaltis:</strong> pulsa <strong>🎯 Penalti</strong> en cada lanzamiento y marca <strong>Fallado</strong> si no entra.</p>
           <p><strong>🔔 Avisos:</strong> suenan en el minuto elegido, con la app abierta en pantalla.</p>
+          <p><strong>🔓 / 🔒 Bloqueo:</strong> mantén pulsado 3 segundos para bloquear todos los botones, y otros 3 para desbloquear.</p>
         </div>
 
         <div class="help-card">
@@ -305,6 +308,8 @@
       <div class="modal-footer"><button class="btn-primary-full" onclick="closeModal('modal-alert')">Entendido</button></div>
     </div>
   </div>
+
+  <div id="lock-overlay" hidden></div>
 
   <script src="app.js"></script>
 </body>

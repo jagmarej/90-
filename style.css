@@ -684,3 +684,40 @@ input[type="number"] {
   border-bottom: 1px solid var(--border);
   padding-bottom: 3px;
 }
+
+#btn-lock {
+  min-width: 56px;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  color: var(--text);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Se va rellenando durante los 3 segundos de pulsación */
+#btn-lock.pressing {
+  background: linear-gradient(var(--primary), var(--primary)) left / 100% 100% no-repeat;
+  animation: lock-fill 3s linear;
+}
+
+@keyframes lock-fill {
+  from { background-size: 0% 100%; }
+  to { background-size: 100% 100%; }
+}
+
+body.locked #btn-lock {
+  position: relative;
+  z-index: 260;
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 2px var(--yellow);
+}
+
+/* Capa invisible que absorbe todos los toques */
+#lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  touch-action: none;
+}
