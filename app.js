@@ -98,6 +98,98 @@ function getYellowCountForPerson(team, personId) {
   ).length;
 }
 
+function getOnField(team) {
+  const on = new Set(rosters[team].players.filter(p => p.status === 'T').map(p => p.id));
+  [...matchState.events]
+    .sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds))
+    .forEach(ev => {
+      if (ev.type === 'CAMBIO' && ev.team === team && on.has(ev.playerOutId)) {
+        on.delete(ev.playerOutId);
+        on.add(ev.playerInId);
+      }
+    });
+  return on;
+}
+
+const getSubbedIds = team => new Set(matchState.events
+  .filter(e => e.type === 'CAMBIO' && e.team === team)
+  .flatMap(e => [e.playerOutId, e.playerInId]));
+
+const ROLE_NAMES = { E: 'Entrenador', D: 'Delegado', S: '2º Entr.', F: 'Fisio' };
+const playerLabel = p => `#${p.dorsal || '-'} ${p.name || 'Sin nombre'}`;
+
+function getPeople(team, withStaff) {
+  const list = rosters[team].players.map(p => ({ id: p.id, label: playerLabel(p) }));
+  if (withStaff) rosters[team].staff.forEach(t => list.push({ id: t.id, label: `[${ROLE_NAMES[t.role]}] ${t.name}` }));
+  return list;
+}
+
+function buildDetail(ev, person) {
+  if (ev.type === 'GOL') {
+    const own = ev.cardTeam && ev.cardTeam !== ev.team;
+    return own ? `GOL EN PROPIA PUERTA de ${person} (${rosters[ev.cardTeam].name})` : `GOL de ${person}`;
+  }
+  return ev.type === 'ROJA' ? `ROJA DIRECTA (EXPULSIÓN) a ${person}` : `AMARILLA a ${person}`;
+}
+
+// Comprueba que todos los cambios del equipo sigan teniendo sentido en orden
+function subsAreValid(events, team) {
+  const on = new Set(rosters[team].players.filter(p => p.status === 'T').map(p => p.id));
+  const gone = new Set();
+  return events
+    .filter(e => e.type === 'CAMBIO' && e.team === team)
+    .sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds))
+    .every(e => {
+      if (!on.has(e.playerOutId) || on.has(e.playerInId) || gone.has(e.playerInId)) return false;
+      on.delete(e.playerOutId);
+      on.add(e.playerInId);
+      gone.add(e.playerOutId);
+      return true;
+    });
+}
+
+function fillSelect(id, groups, currentId) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = '';
+  sel.add(new Option('— Sin cambiar —', ''));
+  sel.people = [];
+  groups.forEach(([title, list]) => {
+    const group = document.createElement('optgroup');
+    group.label = title;
+    list.forEach(p => {
+      group.appendChild(new Option(p.name, sel.people.length, false, p.id === currentId));
+      sel.people.push(p);
+    });
+    sel.appendChild(group);
+  });
+}
+const picked = id => {
+  const sel = document.getElementById(id);
+  return sel.value === '' ? null : sel.people[sel.value];
+};
+
+function groupPeople(team, withBench, withStaff) {
+  const on = getOnField(team);
+  const used = getSubbedIds(team);
+  const players = rosters[team].players;
+  const groups = [['Titulares', players.filter(p => on.has(p.id))]];
+  if (withBench) {
+    groups.push(
+      ['Suplentes', players.filter(p => p.status === 'S' && !on.has(p.id) && !used.has(p.id))],
+      ['Sustituidos', players.filter(p => !on.has(p.id) && used.has(p.id))]
+    );
+  }
+  const result = groups.map(([title, list]) =>
+    [title, list.map(p => ({ id: p.id, name: playerLabel(p), label: playerLabel(p) }))]);
+  if (withStaff) {
+    result.push(['Cuerpo técnico', rosters[team].staff.map(t => (
+      { id: t.id, name: t.name || 'Sin nombre', label: `[${ROLE_NAMES[t.role]}] ${t.name}` }))]);
+  }
+  return result.filter(([, list]) => list.length);
+}
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
 // --- BOTÓN AYUDA ---
 document.getElementById('btn-help').addEventListener('click', () => {
   document.getElementById('modal-help').classList.remove('hidden');
@@ -124,10 +216,10 @@ function formatMatchMinute(totalSeconds, period) {
   const clockStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 
   if (period === 1 && mins >= 45) {
-    return `45+${mins - 45}' (${clockStr})`;
+    return `45+${mins - 44}' (${clockStr})`;
   }
   if (period === 2 && mins >= 90) {
-    return `90+${mins - 90}' (${clockStr})`;
+    return `90+${mins - 89}' (${clockStr})`;
   }
   return `${mins + 1}' (${clockStr})`;
 }
@@ -142,6 +234,7 @@ function updateClockUI() {
     (matchState.period === 2 && totalSeconds >= 90 * 60);
 
   clockEl.classList.toggle('overtime', isOvertime);
+  checkAlerts(totalSeconds);
 }
 
 function startTimerLoop() {
@@ -160,8 +253,11 @@ document.getElementById('btn-play-pause').addEventListener('click', () => {
     });
   }
 
+  unlockAudio();
   if (matchState.isRunning) {
-    matchState.baseSeconds = getElapsedSeconds();
+    const atTap = getElapsedSeconds();
+    if (!confirm(`¿Pausar el reloj en ${formatClock(atTap)}?`)) return;
+    matchState.baseSeconds = atTap;
     matchState.isRunning = false;
     matchState.lastStartTime = null;
     clearInterval(timerInterval);
@@ -175,25 +271,20 @@ document.getElementById('btn-play-pause').addEventListener('click', () => {
   renderMainUI();
 });
 
-document.getElementById('btn-part-1').addEventListener('click', () => {
-  matchState.isRunning = false;
-  matchState.lastStartTime = null;
-  matchState.period = 1;
-  matchState.baseSeconds = 0;
-  clearInterval(timerInterval);
+function setPeriod(period) {
+  if (matchState.isRunning) return;
+  const start = period === 1 ? 0 : 45 * 60;
+  const currentStart = matchState.period === 1 ? 0 : 45 * 60;
+  if (matchState.baseSeconds !== currentStart &&
+      !confirm(`El reloj está en ${formatClock(matchState.baseSeconds)} y pasará a ${formatClock(start)}. ¿Continuar?`)) return;
+  matchState.period = period;
+  matchState.baseSeconds = start;
+  matchState.fired = (matchState.fired || []).filter(k => !k.startsWith(`${period}-`));
   saveMatch();
   renderMainUI();
-});
-
-document.getElementById('btn-part-2').addEventListener('click', () => {
-  matchState.isRunning = false;
-  matchState.lastStartTime = null;
-  matchState.period = 2;
-  matchState.baseSeconds = 45 * 60;
-  clearInterval(timerInterval);
-  saveMatch();
-  renderMainUI();
-});
+}
+document.getElementById('btn-part-1').addEventListener('click', () => setPeriod(1));
+document.getElementById('btn-part-2').addEventListener('click', () => setPeriod(2));
 
 document.getElementById('btn-nuevo-partido').addEventListener('click', () => {
   if (!confirm('¿Iniciar nuevo partido? Se borrará el cronómetro, marcador y eventos actuales, manteniendo tus plantillas.')) {
@@ -294,6 +385,10 @@ document.getElementById('input-load-match').addEventListener('change', (e) => {
       }
 
       if (parsed && parsed.matchState) {
+        if (!confirm('Se sustituirán el partido actual y tus plantillas por los del archivo. ¿Continuar?')) {
+          e.target.value = '';
+          return;
+        }
         clearInterval(timerInterval);
         matchState = parsed.matchState;
         matchState.isRunning = false;
@@ -345,6 +440,9 @@ function renderMainUI() {
   document.getElementById('btn-part-1').classList.toggle('active', matchState.period === 1);
   document.getElementById('btn-part-2').classList.toggle('active', matchState.period === 2);
 
+  document.getElementById('btn-part-1').disabled = matchState.isRunning;
+  document.getElementById('btn-part-2').disabled = matchState.isRunning;
+  syncWakeLock();
   updateClockUI();
 }
 
@@ -354,7 +452,14 @@ function recalculateScoreAndGoalLabels() {
 
   matchState.events.sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds));
 
+  const yellows = {};
   matchState.events.forEach(ev => {
+    if (ev.type === 'AMARILLA' && ev.personId) {
+      const key = `${ev.cardTeam || ev.team}-${ev.personId}`;
+      yellows[key] = (yellows[key] || 0) + 1;
+      const prefix = yellows[key] >= 2 ? '2ª AMARILLA Y EXPULSIÓN a ' : 'AMARILLA a ';
+      ev.detail = ev.detail.replace(/^(2ª AMARILLA Y EXPULSIÓN a |AMARILLA a )/, prefix);
+    }
     if (ev.type === 'GOL') {
       if (ev.team === 'local') localGoals++;
       if (ev.team === 'visitante') visitGoals++;
@@ -399,7 +504,7 @@ function renderConfigLists() {
       <input type="number" min="1" step="1" class="input-dorsal" placeholder="#" value="${p.dorsal}"
         oninput="sanitizeDorsal(this)"
         onchange="updatePlayerField(${idx}, 'dorsal', this.value, this)" />
-      <input type="text" class="input-name" placeholder="Nombre jugador" value="${p.name}"
+      <input type="text" class="input-name" placeholder="Nombre jugador" value="${esc(p.name)}"
         onchange="updatePlayerField(${idx}, 'name', this.value)" />
       <button type="button" class="role-btn ${p.status === 'T' ? 'active-t' : ''}"
         onclick="togglePlayerStatus(${idx}, 'T')">T</button>
@@ -432,7 +537,7 @@ function renderConfigLists() {
     `).join('');
 
     row.innerHTML = `
-      <input type="text" class="input-name" placeholder="Nombre técnico" value="${s.name}"
+      <input type="text" class="input-name" placeholder="Nombre técnico" value="${esc(s.name)}"
         onchange="updateStaffName(${idx}, this.value)" />
       ${roleButtons}
       <button type="button" class="btn-del-row" onclick="removeStaff(${idx})">✕</button>
@@ -591,18 +696,24 @@ function openEventModal(team, type) {
   if (existingOwnGoalBtn) existingOwnGoalBtn.remove();
 
   const expelledIds = getExpelledIds(team);
-  const onFieldPlayers = rosters[team].players.filter(
-    p => p.status === 'T' && !expelledIds.has(p.id)
-  );
+  const onIds = getOnField(team);
+  const isCard = type === 'AMARILLA' || type === 'ROJA';
 
-  onFieldPlayers.forEach(p => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'player-chip';
-    const label = `#${p.dorsal || '-'} ${p.name || 'Sin nombre'}`;
-    btn.textContent = label;
-    btn.onclick = () => selectEventPerson(btn, label, p.id);
-    listEl.appendChild(btn);
+  groupPeople(team, isCard, isCard).forEach(([title, people]) => {
+    const free = people.filter(p => !expelledIds.has(p.id));
+    if (!free.length) return;
+    const heading = document.createElement('div');
+    heading.className = 'group-title';
+    heading.textContent = title;
+    listEl.appendChild(heading);
+    free.forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'player-chip';
+      btn.textContent = p.name;
+      btn.onclick = () => selectEventPerson(btn, p.label, p.id);
+      listEl.appendChild(btn);
+    });
   });
 
   if (type === 'GOL') {
@@ -617,21 +728,6 @@ function openEventModal(team, type) {
       updateSaveEventButtonState();
     };
     listEl.parentElement.appendChild(ownGoalBtn);
-  }
-
-  if (type === 'AMARILLA' || type === 'ROJA') {
-    const roleNames = { E: 'Entrenador', D: 'Delegado', S: '2º Entr.', F: 'Fisio' };
-    rosters[team].staff
-      .filter(s => !expelledIds.has(s.id))
-      .forEach(s => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'player-chip';
-        const label = `[${roleNames[s.role]}] ${s.name}`;
-        btn.textContent = label;
-        btn.onclick = () => selectEventPerson(btn, label, s.id);
-        listEl.appendChild(btn);
-      });
   }
 
   document.getElementById('btn-save-event').disabled = true;
@@ -723,11 +819,13 @@ function openSubModal(team) {
 
   const expelledIds = getExpelledIds(team);
 
+  const onIds = getOnField(team);
+  const used = new Set(matchState.events.filter(e => e.type === 'CAMBIO').flatMap(e => [e.playerOutId, e.playerInId]));
   const onField = rosters[team].players.filter(
-    p => p.status === 'T' && !expelledIds.has(p.id)
+    p => onIds.has(p.id) && !expelledIds.has(p.id)
   );
   const bench = rosters[team].players.filter(
-    p => p.status === 'S' && !expelledIds.has(p.id)
+    p => p.status === 'S' && !onIds.has(p.id) && !used.has(p.id) && !expelledIds.has(p.id)
   );
 
   onField.forEach(p => {
@@ -765,7 +863,7 @@ function updateSubPreview() {
   const { playerOut, playerIn } = currentSubContext;
   if (playerOut && playerIn) {
     const preview = document.getElementById('sub-preview');
-    preview.innerHTML = `🔴 Sale: <strong>#${playerOut.dorsal} ${playerOut.name}</strong><br>🟢 Entra: <strong>#${playerIn.dorsal} ${playerIn.name}</strong>`;
+    preview.innerHTML = `🔴 Sale: <strong>#${playerOut.dorsal} ${esc(playerOut.name)}</strong><br>🟢 Entra: <strong>#${playerIn.dorsal} ${esc(playerIn.name)}</strong>`;
     preview.classList.remove('hidden');
     document.getElementById('btn-save-sub').disabled = false;
   }
@@ -773,12 +871,6 @@ function updateSubPreview() {
 
 document.getElementById('btn-save-sub').addEventListener('click', () => {
   const { team, capturedSeconds, minuteLabel, playerOut, playerIn } = currentSubContext;
-
-  const pOutObj = rosters[team].players.find(p => p.id === playerOut.id);
-  const pInObj = rosters[team].players.find(p => p.id === playerIn.id);
-  if (pOutObj) pOutObj.status = 'D';
-  if (pInObj) pInObj.status = 'T';
-  saveRosters();
 
   matchState.events.push({
     id: `ev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -813,7 +905,7 @@ function renderSummaryTimeline() {
     : 'En curso';
 
   document.getElementById('summary-header-info').innerHTML = `
-    <strong>${localName} ${matchState.score.local} - ${matchState.score.visitante} ${visitName}</strong><br>
+    <strong>${esc(localName)} ${matchState.score.local} - ${matchState.score.visitante} ${esc(visitName)}</strong><br>
     <span style="color:var(--text-muted);">Inicio: ${fechaInicio} · ${estadoTexto}</span>
   `;
 
@@ -834,8 +926,8 @@ function renderSummaryTimeline() {
     card.className = 'event-card';
     card.innerHTML = `
       <div class="event-info">
-        <div class="event-meta-line">${ev.minuteLabel} · [${teamLabel}]</div>
-        <div class="event-detail-line">${ev.detail}</div>
+        <div class="event-meta-line">${ev.minuteLabel} · [${esc(teamLabel)}]</div>
+        <div class="event-detail-line">${esc(ev.detail)}</div>
       </div>
       <div class="event-btns">
         <button type="button" class="btn-icon-sm" title="Editar" onclick="openEditEventModal('${ev.id}')">✏️</button>
@@ -852,16 +944,6 @@ window.deleteEvent = (eventId) => {
 
   if (!confirm(`¿Borrar este evento?\n${ev.minuteLabel} - ${ev.detail}`)) {
     return;
-  }
-
-  if (ev.type === 'CAMBIO' && ev.playerOutId && ev.playerInId) {
-    const pOut = rosters[ev.team].players.find(p => p.id === ev.playerOutId);
-    const pIn = rosters[ev.team].players.find(p => p.id === ev.playerInId);
-    if (pOut && pIn) {
-      pOut.status = 'T';
-      pIn.status = 'S';
-      saveRosters();
-    }
   }
 
   matchState.events = matchState.events.filter(e => e.id !== eventId);
@@ -881,6 +963,27 @@ window.openEditEventModal = (eventId) => {
   document.getElementById('edit-event-sec').value = ev.totalSeconds % 60;
   document.getElementById('edit-event-detail').value = ev.detail;
 
+  const isSub = ev.type === 'CAMBIO';
+  const team = ev.cardTeam || ev.team;
+  fillSelect('edit-event-person', groupPeople(team, true, !isSub && ev.type !== 'GOL'), isSub ? ev.playerOutId : ev.personId);
+  if (isSub) fillSelect('edit-event-in', groupPeople(team, true, false), ev.playerInId);
+  document.getElementById('edit-person-label').textContent = isSub ? 'Sale' : 'Jugador / técnico';
+  document.getElementById('edit-in-group').hidden = !isSub;
+
+  const refresh = () => {
+    const person = picked('edit-event-person');
+    const input = document.getElementById('edit-event-detail');
+    if (isSub) {
+      const out = person || getPeople(team).find(p => p.id === ev.playerOutId);
+      const inn = picked('edit-event-in') || getPeople(team).find(p => p.id === ev.playerInId);
+      if (out && inn) input.value = `CAMBIO: Sale ${out.label} ➔ Entra ${inn.label}`;
+    } else if (person) {
+      input.value = buildDetail(ev, person.label);
+    }
+  };
+  document.getElementById('edit-event-person').onchange = refresh;
+  document.getElementById('edit-event-in').onchange = refresh;
+
   document.getElementById('modal-edit-event').classList.remove('hidden');
 };
 
@@ -892,6 +995,26 @@ document.getElementById('btn-save-edit-event').addEventListener('click', () => {
   const mins = Math.max(0, parseInt(document.getElementById('edit-event-min').value, 10) || 0);
   const secs = Math.min(59, Math.max(0, parseInt(document.getElementById('edit-event-sec').value, 10) || 0));
   const newDetail = document.getElementById('edit-event-detail').value.trim();
+
+  const person = picked('edit-event-person');
+  if (ev.type === 'CAMBIO') {
+    const changed = {
+      ...ev,
+      period: newPeriod,
+      totalSeconds: mins * 60 + secs,
+      playerOutId: person ? person.id : ev.playerOutId,
+      playerInId: picked('edit-event-in')?.id ?? ev.playerInId
+    };
+    const events = matchState.events.map(e => e === ev ? changed : e);
+    if (subsAreValid(matchState.events, ev.team) && !subsAreValid(events, ev.team)) {
+      alert('Ese cambio no cuadra: el que sale debe estar en el campo y el que entra no puede haber jugado ya. Revisa también los cambios posteriores.');
+      return;
+    }
+    ev.playerOutId = changed.playerOutId;
+    ev.playerInId = changed.playerInId;
+  } else if (person) {
+    ev.personId = person.id;
+  }
 
   ev.period = newPeriod;
   ev.totalSeconds = mins * 60 + secs;
@@ -954,3 +1077,106 @@ document.getElementById('btn-download-summary').addEventListener('click', () => 
 function closeModal(id) {
   document.getElementById(id).classList.add('hidden');
 }
+
+// --- PANTALLA ENCENDIDA ---
+let wakeLock = null;
+let wakePending = false;
+async function syncWakeLock() {
+  if (!('wakeLock' in navigator)) return;
+  try {
+    if (matchState.isRunning && document.visibilityState === 'visible') {
+      if ((wakeLock && !wakeLock.released) || wakePending) return;
+      wakePending = true;
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakePending = false;
+      if (!matchState.isRunning) await wakeLock.release();
+    } else if (wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch {
+    wakePending = false; // p. ej. modo ahorro de batería
+  }
+}
+// El sistema libera el bloqueo al salir de la app: se pide de nuevo al volver
+document.addEventListener('visibilitychange', () => {
+  syncWakeLock();
+  if (matchState.isRunning) updateClockUI();
+});
+
+// --- AVISOS ---
+const STORAGE_KEY_ALERTS = 'delegado_alerts_v1';
+let audioCtx = null;
+const getAlerts = () => {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY_ALERTS)) || []; } catch { return []; }
+};
+
+// El navegador solo permite sonido si se activa con un toque
+function unlockAudio() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  audioCtx = audioCtx || new Ctx();
+  if (audioCtx.state !== 'running') audioCtx.resume();
+}
+document.addEventListener('click', unlockAudio);
+
+function ring(text) {
+  if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]);
+  if (audioCtx) {
+    [0, 0.5, 1].forEach(t => {
+      const osc = audioCtx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = 1000;
+      osc.connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + t);
+      osc.stop(audioCtx.currentTime + t + 0.3);
+    });
+  }
+  document.getElementById('alert-text').textContent = text;
+  document.getElementById('modal-alert').classList.remove('hidden');
+}
+
+function checkAlerts(total) {
+  if (!matchState.isRunning) return;
+  const periodStart = matchState.period === 1 ? 0 : 45 * 60;
+  const fired = matchState.fired || (matchState.fired = []);
+  getAlerts().forEach(min => {
+    const key = `${matchState.period}-${min}`;
+    if (min * 60 > periodStart && total >= min * 60 && !fired.includes(key)) {
+      fired.push(key);
+      saveMatch();
+      ring(`Minuto ${min}`);
+    }
+  });
+}
+
+function renderAlerts() {
+  const list = document.getElementById('alerts-list');
+  list.innerHTML = '';
+  getAlerts().forEach(min => {
+    const row = document.createElement('div');
+    row.className = 'row-item';
+    row.innerHTML = `<span class="input-name">🔔 Minuto ${Number(min)}</span><button type="button" class="btn-del-row">✕</button>`;
+    row.querySelector('button').onclick = () => saveAlerts(getAlerts().filter(m => m !== min));
+    list.appendChild(row);
+  });
+}
+function saveAlerts(alerts) {
+  localStorage.setItem(STORAGE_KEY_ALERTS, JSON.stringify(alerts));
+  renderAlerts();
+}
+document.getElementById('btn-alerts').addEventListener('click', () => {
+  renderAlerts();
+  document.getElementById('modal-alerts').classList.remove('hidden');
+});
+document.getElementById('btn-add-alert').addEventListener('click', () => {
+  const input = document.getElementById('input-alert-min');
+  const min = parseInt(input.value, 10);
+  if (!(min >= 1 && min <= 130)) return alert('Escribe un minuto entre 1 y 130.');
+  // Si ese minuto ya ha pasado, no debe sonar ahora
+  if (getElapsedSeconds() >= min * 60) (matchState.fired || (matchState.fired = [])).push(`${matchState.period}-${min}`);
+  saveAlerts([...new Set([...getAlerts(), min])].sort((a, b) => a - b));
+  saveMatch();
+  input.value = '';
+});
+document.getElementById('btn-test-alert').addEventListener('click', () => ring('Prueba de aviso'));

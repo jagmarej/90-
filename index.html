@@ -33,6 +33,7 @@
         <button id="btn-play-pause" class="btn-timer btn-play" aria-label="Play / Pause">▶</button>
         <button id="btn-part-1" class="btn-timer btn-period active">1</button>
         <button id="btn-part-2" class="btn-timer btn-period">2</button>
+        <button id="btn-alerts" class="btn-timer" aria-label="Avisos">🔔</button>
       </div>
     </section>
 
@@ -103,8 +104,9 @@
 
         <div class="help-card">
           <h4>⏱️ 3. Cronómetro y descuentos</h4>
-          <p><strong>▶ / ⏸:</strong> Usa el reloj interno del móvil (no se atrasa al bloquear pantalla).</p>
-          <p><strong>1 / 2:</strong> Inicia 1ª parte (<code>00:00</code>) o 2ª parte (<code>45:00</code>). Al llegar al minuto <strong>45</strong> o <strong>90</strong>, los números se ponen en <strong>rojo</strong> para el tiempo añadido.</p>
+          <p><strong>▶ / ⏸:</strong> Usa el reloj interno del móvil (no se atrasa al bloquear pantalla). La pausa pide confirmación y, en marcha, la pantalla se mantiene encendida.</p>
+          <p><strong>1 / 2:</strong> Inicia 1ª parte (<code>00:00</code>) o 2ª parte (<code>45:00</code>). Al llegar al minuto <strong>45</strong> o <strong>90</strong>, los números se ponen en <strong>rojo</strong> para el tiempo añadido. Solo se pueden pulsar con el reloj parado.</p>
+          <p><strong>🔔 Avisos:</strong> suenan en el minuto elegido, con la app abierta en pantalla.</p>
         </div>
 
         <div class="help-card">
@@ -179,7 +181,7 @@
       </div>
       <div class="modal-body">
         <p class="captured-time">Minuto capturado: <strong id="event-minute-display">00:00</strong></p>
-        <label class="field-label">Selecciona protagonista en campo:</label>
+        <label class="field-label">Selecciona protagonista:</label>
         <div id="event-players-list" class="select-grid"></div>
       </div>
       <div class="modal-footer">
@@ -255,12 +257,46 @@
           </div>
         </div>
 
+        <label class="field-label" id="edit-person-label">Jugador</label>
+        <select id="edit-event-person" class="input-text"></select>
+        <div id="edit-in-group" hidden>
+          <label class="field-label">Entra</label>
+          <select id="edit-event-in" class="input-text"></select>
+        </div>
+
         <label class="field-label">Descripción del suceso</label>
         <input type="text" id="edit-event-detail" class="input-text" />
       </div>
       <div class="modal-footer">
         <button id="btn-save-edit-event" class="btn-primary-full">Aplicar Cambios</button>
       </div>
+    </div>
+  </div>
+
+  <div id="modal-alerts" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>🔔 Avisos</h3>
+        <button class="btn-close" onclick="closeModal('modal-alerts')">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label">Minuto del reloj (ej. 30 o 75)</label>
+        <input type="number" id="input-alert-min" class="input-text" min="1" max="130" inputmode="numeric" />
+        <button id="btn-add-alert" class="btn-add">+ Añadir aviso</button>
+        <div id="alerts-list" class="dynamic-list" style="margin-top:12px;"></div>
+      </div>
+      <div class="modal-footer"><button id="btn-test-alert" class="btn-secondary-full">Probar sonido y vibración</button></div>
+    </div>
+  </div>
+
+  <div id="modal-alert" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>⏰ Aviso</h3>
+        <button class="btn-close" onclick="closeModal('modal-alert')">✕</button>
+      </div>
+      <div class="modal-body"><p id="alert-text" class="captured-time"></p></div>
+      <div class="modal-footer"><button class="btn-primary-full" onclick="closeModal('modal-alert')">Entendido</button></div>
     </div>
   </div>
 

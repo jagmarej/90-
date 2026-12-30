@@ -38,6 +38,8 @@ A partir de ese momento tendrás el icono **90'** en tu pantalla y la app funcio
 
 * **Iniciar nuevo encuentro:** Pulsa **Nuevo Partido** (arriba a la izquierda) para poner marcador y eventos a cero manteniendo tus plantillas.
 * **Play / Pause (`▶` / `⏸`):** Arranca o detiene el reloj. El cronómetro usa el reloj interno del teléfono, por lo que **no se atrasa aunque bloquees la pantalla**.
+* **Pausa:** pide confirmación. Los botones `1` y `2` solo funcionan con el reloj parado.
+* **🔔 Avisos:** añade minutos para que suene (y vibre en Android). La app debe estar abierta en pantalla.
 * **Botón `1` (1ª Parte):** Fija el reloj en `00:00`. Al llegar a `45:00`, los números se ponen en **rojo** y siguen contando para controlar el tiempo añadido.
 * **Botón `2` (2ª Parte):** Fija el reloj en `45:00`. Al llegar a `90:00`, los números vuelven a ponerse en **rojo** para el descuento.
 
@@ -48,7 +50,7 @@ A partir de ese momento tendrás el icono **90'** en tu pantalla y la app funcio
 Al pulsar cualquiera de los botones de cada equipo se captura automáticamente el minuto exacto:
 
 * **⚽ Gol:** Selecciona al jugador en el campo que ha marcado. Si ha sido en propia meta, activa también el botón rojo **Propia puerta** para que el tanto sume automáticamente al marcador del rival.
-* **🟨 Amarilla / 🟥 Roja:** Selecciona al jugador en el campo o miembro del cuerpo técnico.
+* **🟨 Amarilla / 🟥 Roja:** Selecciona al jugador en el campo (titular, suplente o sustituido) o miembro del cuerpo técnico.
   * *Nota:* Si un jugador o técnico recibe **roja directa** o acumula **2 amarillas**, queda expulsado y desaparece automáticamente del resto de listas del partido.
 * **🔄 Cambio:** Elige primero el jugador titular que **sale** y después el suplente que **entra**. Al guardar, el jugador entrante pasa a estar disponible para futuros goles o tarjetas.
 
@@ -57,7 +59,7 @@ Al pulsar cualquiera de los botones de cada equipo se captura automáticamente e
 ## 📋 5. Corregir errores, Resumen y Final del partido
 
 * **📋 Resumen:** Muestra toda la cronología ordenada por minutos. Desde aquí puedes:
-  * **Editar (`✏️`):** Corregir la parte, el minuto/segundo o el texto de cualquier evento.
+  * **Editar (`✏️`):** Corregir el jugador, la parte, el minuto/segundo o el texto de cualquier evento.
   * **Borrar (`🗑️`):** Eliminar una acción errónea (recalcula el marcador y revierte cambios automáticamente).
   * **📋 Copiar:** Copia el acta en texto plano para pegarla directamente en un grupo de WhatsApp.
 * **🏁 Final:** Detiene el cronómetro, marca el partido como finalizado y descarga automáticamente en el teléfono el archivo del encuentro con formato `Delegado-AAAA-MM-DD_HH-MM.txt`.

@@ -128,6 +128,14 @@ body {
   color: var(--text);
 }
 
+.btn-timer:disabled {
+  opacity: 0.35;
+}
+
+#modal-alert {
+  z-index: 200;
+}
+
 .btn-play {
   background: var(--green);
   color: #052e16;
@@ -662,4 +670,15 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 input[type="number"] {
   -moz-appearance: textfield;
+}
+
+.group-title {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 3px;
 }
