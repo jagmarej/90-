@@ -128,7 +128,8 @@ body {
   color: var(--text);
 }
 
-.btn-timer:disabled {
+.btn-timer:disabled,
+.btn-global:disabled {
   opacity: 0.35;
 }
 

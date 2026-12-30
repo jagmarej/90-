@@ -442,6 +442,7 @@ function renderMainUI() {
 
   document.getElementById('btn-part-1').disabled = matchState.isRunning;
   document.getElementById('btn-part-2').disabled = matchState.isRunning;
+  document.getElementById('btn-final-partido').disabled = matchState.isRunning;
   syncWakeLock();
   updateClockUI();
 }
