@@ -129,7 +129,8 @@ body {
 }
 
 .btn-timer:disabled,
-.btn-global:disabled {
+.btn-global:disabled,
+#btn-nuevo-partido:disabled {
   opacity: 0.35;
 }
 

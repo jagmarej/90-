@@ -125,6 +125,7 @@ function getPeople(team, withStaff) {
 }
 
 function buildDetail(ev, person) {
+  if (ev.type === 'PENALTI') return `PENALTI ${ev.scored ? 'MARCADO' : 'FALLADO'} por ${person}`;
   if (ev.type === 'GOL') {
     const own = ev.cardTeam && ev.cardTeam !== ev.team;
     return own ? `GOL EN PROPIA PUERTA de ${person} (${rosters[ev.cardTeam].name})` : `GOL de ${person}`;
@@ -196,12 +197,27 @@ document.getElementById('btn-help').addEventListener('click', () => {
 });
 
 // --- CRONÓMETRO ---
+// Fases (en minutos): inicio, tope y comienzo del añadido. 5 = penaltis
+const PHASES = {
+  1: { label: '1ª PARTE', start: 0, max: 60, over: 45 },
+  2: { label: '2ª PARTE', start: 45, max: 105, over: 90 },
+  3: { label: '1ª PARTE PRÓRROGA', start: 90, max: 115, over: 105 },
+  4: { label: '2ª PARTE PRÓRROGA', start: 105, max: 130, over: 120 },
+  5: { label: 'PENALTIS', start: 120, max: 120, over: 999 }
+};
+const PHASE_BUTTON = { 1: '1ª', 2: '2ª', 3: '1ªE', 4: '2ªE', 5: 'P' };
+const getMaxSeconds = () => PHASES[matchState.period].max * 60;
+const scoreText = team => {
+  const pens = matchState.events.some(e => e.type === 'PENALTI') ? ` (${matchState.pens?.[team] ?? 0})` : '';
+  return `${matchState.score[team]}${pens}`;
+};
+
 function getElapsedSeconds() {
   if (!matchState.isRunning || !matchState.lastStartTime) {
     return matchState.baseSeconds;
   }
   const diff = Math.floor((Date.now() - matchState.lastStartTime) / 1000);
-  return matchState.baseSeconds + diff;
+  return Math.min(matchState.baseSeconds + diff, getMaxSeconds());
 }
 
 function formatClock(totalSeconds) {
@@ -215,6 +231,9 @@ function formatMatchMinute(totalSeconds, period) {
   const secs = totalSeconds % 60;
   const clockStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 
+  if (period === 5) return 'Penaltis';
+  if (period === 3 && mins >= 105) return `105+${mins - 104}' (${clockStr})`;
+  if (period === 4 && mins >= 120) return `120+${mins - 119}' (${clockStr})`;
   if (period === 1 && mins >= 45) {
     return `45+${mins - 44}' (${clockStr})`;
   }
@@ -229,12 +248,18 @@ function updateClockUI() {
   const clockEl = document.getElementById('clock-display');
   clockEl.textContent = formatClock(totalSeconds);
 
-  const isOvertime =
-    (matchState.period === 1 && totalSeconds >= 45 * 60) ||
-    (matchState.period === 2 && totalSeconds >= 90 * 60);
+  const isOvertime = totalSeconds >= PHASES[matchState.period].over * 60;
 
   clockEl.classList.toggle('overtime', isOvertime);
   checkAlerts(totalSeconds);
+
+  if (matchState.isRunning && totalSeconds >= getMaxSeconds()) {
+    matchState.baseSeconds = getMaxSeconds();
+    matchState.isRunning = false;
+    clearInterval(timerInterval);
+    saveMatch();
+    renderMainUI();
+  }
 }
 
 function startTimerLoop() {
@@ -271,20 +296,22 @@ document.getElementById('btn-play-pause').addEventListener('click', () => {
   renderMainUI();
 });
 
-function setPeriod(period) {
-  if (matchState.isRunning) return;
-  const start = period === 1 ? 0 : 45 * 60;
-  const currentStart = matchState.period === 1 ? 0 : 45 * 60;
-  if (matchState.baseSeconds !== currentStart &&
-      !confirm(`El reloj está en ${formatClock(matchState.baseSeconds)} y pasará a ${formatClock(start)}. ¿Continuar?`)) return;
+// step: -1 fase anterior, 1 fase siguiente
+function changePhase(step) {
+  const period = matchState.period + step;
+  if (matchState.isRunning || !PHASES[period]) return;
+  const saved = matchState.savedClock || (matchState.savedClock = {});
+  const seconds = saved[period] ?? PHASES[period].start * 60;
+  const clock = period === 5 ? '' : ` El reloj marcará ${formatClock(seconds)}.`;
+  if (!confirm(`¿Ir a ${PHASES[period].label}?${clock}`)) return;
+  saved[matchState.period] = matchState.baseSeconds;
   matchState.period = period;
-  matchState.baseSeconds = start;
-  matchState.fired = (matchState.fired || []).filter(k => !k.startsWith(`${period}-`));
+  matchState.baseSeconds = seconds;
   saveMatch();
   renderMainUI();
 }
-document.getElementById('btn-part-1').addEventListener('click', () => setPeriod(1));
-document.getElementById('btn-part-2').addEventListener('click', () => setPeriod(2));
+document.getElementById('btn-prev').addEventListener('click', () => changePhase(-1));
+document.getElementById('btn-next').addEventListener('click', () => changePhase(1));
 
 document.getElementById('btn-nuevo-partido').addEventListener('click', () => {
   if (!confirm('¿Iniciar nuevo partido? Se borrará el cronómetro, marcador y eventos actuales, manteniendo tus plantillas.')) {
@@ -355,7 +382,10 @@ function downloadMatchArchive(dateObj = new Date()) {
 
   const fullContent =
     buildPlainSummaryText() +
-    `\n\n==================== DATOS_APP_DELEGADO ====================\n` +
+    `
+
+==================== DATOS_APP_DELEGADO ====================
+` +
     JSON.stringify(payload);
 
   const blob = new Blob([fullContent], { type: 'text/plain;charset=utf-8' });
@@ -414,16 +444,8 @@ document.getElementById('input-load-match').addEventListener('change', (e) => {
 function renderMainUI() {
   document.getElementById('name-local').textContent = rosters.local.name || 'Local';
   document.getElementById('name-visitante').textContent = rosters.visitante.name || 'Visitante';
-  document.getElementById('score-local').textContent = matchState.score.local;
-  document.getElementById('score-visitante').textContent = matchState.score.visitante;
-
-  if (matchState.isFinished) {
-    document.getElementById('info-inicio').textContent = `FINALIZADO (${matchState.endDateFormatted})`;
-  } else if (matchState.startDateFormatted) {
-    document.getElementById('info-inicio').textContent = `Inicio: ${matchState.startDateFormatted}`;
-  } else {
-    document.getElementById('info-inicio').textContent = 'Listo para iniciar';
-  }
+  document.getElementById('score-local').textContent = scoreText('local');
+  document.getElementById('score-visitante').textContent = scoreText('visitante');
 
   const btnPlay = document.getElementById('btn-play-pause');
   if (matchState.isRunning) {
@@ -434,15 +456,24 @@ function renderMainUI() {
     btnPlay.classList.remove('paused');
   }
 
+  const isPenalties = matchState.period === 5;
+  document.querySelectorAll('.btn-goal').forEach(btn => {
+    btn.textContent = isPenalties ? '🎯 Penalti' : '⚽ Gol';
+  });
+
   document.getElementById('period-label').textContent = matchState.isFinished
     ? 'PARTIDO FINALIZADO'
-    : `${matchState.period}ª PARTE`;
-  document.getElementById('btn-part-1').classList.toggle('active', matchState.period === 1);
-  document.getElementById('btn-part-2').classList.toggle('active', matchState.period === 2);
-
-  document.getElementById('btn-part-1').disabled = matchState.isRunning;
-  document.getElementById('btn-part-2').disabled = matchState.isRunning;
+    : PHASES[matchState.period].label;
+  const p = matchState.period;
+  const prevBtn = document.getElementById('btn-prev');
+  const nextBtn = document.getElementById('btn-next');
+  prevBtn.textContent = PHASE_BUTTON[Math.max(1, p - 1)];
+  nextBtn.textContent = PHASE_BUTTON[Math.min(5, p + 1)];
+  prevBtn.disabled = matchState.isRunning || p === 1;
+  nextBtn.disabled = matchState.isRunning || p === 5;
+  document.getElementById('btn-play-pause').disabled = isPenalties;
   document.getElementById('btn-final-partido').disabled = matchState.isRunning;
+  document.getElementById('btn-nuevo-partido').disabled = matchState.isRunning;
   syncWakeLock();
   updateClockUI();
 }
@@ -454,6 +485,8 @@ function recalculateScoreAndGoalLabels() {
   matchState.events.sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds));
 
   const yellows = {};
+  const pens = { local: 0, visitante: 0 };
+  matchState.pens = pens;
   matchState.events.forEach(ev => {
     if (ev.type === 'AMARILLA' && ev.personId) {
       const key = `${ev.cardTeam || ev.team}-${ev.personId}`;
@@ -461,6 +494,7 @@ function recalculateScoreAndGoalLabels() {
       const prefix = yellows[key] >= 2 ? '2ª AMARILLA Y EXPULSIÓN a ' : 'AMARILLA a ';
       ev.detail = ev.detail.replace(/^(2ª AMARILLA Y EXPULSIÓN a |AMARILLA a )/, prefix);
     }
+    if (ev.type === 'PENALTI' && ev.scored) pens[ev.team]++;
     if (ev.type === 'GOL') {
       if (ev.team === 'local') localGoals++;
       if (ev.team === 'visitante') visitGoals++;
@@ -671,9 +705,13 @@ document.getElementById('input-import-roster').addEventListener('change', (e) =>
   reader.readAsText(file);
 });
 
-// --- EVENTOS (GOL / AMARILLA / ROJA) ---
+// --- EVENTOS (GOL / AMARILLA / ROJA / PENALTI) ---
 function openEventModal(team, type) {
-  const capturedSeconds = getElapsedSeconds();
+  if (matchState.period === 5 && type === 'GOL') type = 'PENALTI';
+  let capturedSeconds = getElapsedSeconds();
+  if (matchState.period === 5) {
+    capturedSeconds += matchState.events.filter(e => e.period === 5).length;
+  }
   const minuteLabel = formatMatchMinute(capturedSeconds, matchState.period);
 
   currentEventContext = {
@@ -683,7 +721,8 @@ function openEventModal(team, type) {
     minuteLabel,
     selectedPerson: null,
     selectedPersonId: null,
-    isOwnGoal: false
+    isOwnGoal: false,
+    isMissed: false
   };
 
   document.getElementById('event-modal-title').textContent =
@@ -697,7 +736,6 @@ function openEventModal(team, type) {
   if (existingOwnGoalBtn) existingOwnGoalBtn.remove();
 
   const expelledIds = getExpelledIds(team);
-  const onIds = getOnField(team);
   const isCard = type === 'AMARILLA' || type === 'ROJA';
 
   groupPeople(team, isCard, isCard).forEach(([title, people]) => {
@@ -731,7 +769,20 @@ function openEventModal(team, type) {
     listEl.parentElement.appendChild(ownGoalBtn);
   }
 
-  document.getElementById('btn-save-event').disabled = true;
+  if (type === 'PENALTI') {
+    const missBtn = document.createElement('button');
+    missBtn.type = 'button';
+    missBtn.id = 'btn-own-goal-toggle';
+    missBtn.className = 'btn-own-goal-toggle';
+    missBtn.textContent = 'Fallado';
+    missBtn.onclick = () => {
+      currentEventContext.isMissed = !currentEventContext.isMissed;
+      missBtn.classList.toggle('active-own-goal', currentEventContext.isMissed);
+    };
+    listEl.parentElement.appendChild(missBtn);
+  }
+
+  updateSaveEventButtonState();
   document.getElementById('modal-event').classList.remove('hidden');
 }
 
@@ -744,8 +795,9 @@ function selectEventPerson(btnEl, label, personId) {
 }
 
 function updateSaveEventButtonState() {
-  const { selectedPerson, isOwnGoal } = currentEventContext;
-  document.getElementById('btn-save-event').disabled = !(selectedPerson || isOwnGoal);
+  const { selectedPerson, isOwnGoal, type } = currentEventContext;
+  const goalWithoutPlayers = (type === 'GOL' || type === 'PENALTI') && !document.querySelector('#event-players-list .player-chip');
+  document.getElementById('btn-save-event').disabled = !(selectedPerson || isOwnGoal || goalWithoutPlayers);
 }
 
 document.getElementById('btn-save-event').addEventListener('click', () => {
@@ -757,14 +809,17 @@ document.getElementById('btn-save-event').addEventListener('click', () => {
     eventTeam = opponentTeam;
   }
 
+  const scored = !currentEventContext.isMissed;
   let detail = '';
-  if (type === 'GOL') {
+  if (type === 'PENALTI') {
+    detail = `PENALTI ${scored ? 'MARCADO' : 'FALLADO'} por ${selectedPerson || rosters[team].name}`;
+  } else if (type === 'GOL') {
     if (isOwnGoal) {
       detail = selectedPerson
         ? `GOL EN PROPIA PUERTA de ${selectedPerson} (${rosters[team].name})`
         : `GOL EN PROPIA PUERTA (${rosters[team].name})`;
     } else {
-      detail = `GOL de ${selectedPerson}`;
+      detail = selectedPerson ? `GOL de ${selectedPerson}` : `GOL (${rosters[team].name})`;
     }
   } else if (type === 'AMARILLA') {
     const prevYellows = selectedPersonId ? getYellowCountForPerson(team, selectedPersonId) : 0;
@@ -786,6 +841,7 @@ document.getElementById('btn-save-event').addEventListener('click', () => {
     cardTeam: team,
     personId: selectedPersonId,
     type,
+    scored: type === 'PENALTI' ? scored : undefined,
     detail
   });
 
@@ -797,6 +853,7 @@ document.getElementById('btn-save-event').addEventListener('click', () => {
 
 // --- CAMBIOS ---
 function openSubModal(team) {
+  if (matchState.period === 5) return alert('En la tanda de penaltis no hay cambios.');
   const capturedSeconds = getElapsedSeconds();
   const minuteLabel = formatMatchMinute(capturedSeconds, matchState.period);
 
@@ -821,7 +878,7 @@ function openSubModal(team) {
   const expelledIds = getExpelledIds(team);
 
   const onIds = getOnField(team);
-  const used = new Set(matchState.events.filter(e => e.type === 'CAMBIO').flatMap(e => [e.playerOutId, e.playerInId]));
+  const used = getSubbedIds(team);
   const onField = rosters[team].players.filter(
     p => onIds.has(p.id) && !expelledIds.has(p.id)
   );
@@ -906,7 +963,7 @@ function renderSummaryTimeline() {
     : 'En curso';
 
   document.getElementById('summary-header-info').innerHTML = `
-    <strong>${esc(localName)} ${matchState.score.local} - ${matchState.score.visitante} ${esc(visitName)}</strong><br>
+    <strong>${esc(localName)} ${scoreText('local')} - ${scoreText('visitante')} ${esc(visitName)}</strong><br>
     <span style="color:var(--text-muted);">Inicio: ${fechaInicio} · ${estadoTexto}</span>
   `;
 
@@ -959,14 +1016,17 @@ window.openEditEventModal = (eventId) => {
   if (!ev) return;
 
   editingEventId = eventId;
-  document.getElementById('edit-event-period').value = String(ev.period);
+  const periodSelect = document.getElementById('edit-event-period');
+  periodSelect.value = String(ev.period);
+  periodSelect.disabled = ev.type === 'PENALTI';
+  periodSelect.options[4].hidden = periodSelect.options[4].disabled = ev.type !== 'PENALTI';
   document.getElementById('edit-event-min').value = Math.floor(ev.totalSeconds / 60);
   document.getElementById('edit-event-sec').value = ev.totalSeconds % 60;
   document.getElementById('edit-event-detail').value = ev.detail;
 
   const isSub = ev.type === 'CAMBIO';
   const team = ev.cardTeam || ev.team;
-  fillSelect('edit-event-person', groupPeople(team, true, !isSub && ev.type !== 'GOL'), isSub ? ev.playerOutId : ev.personId);
+  fillSelect('edit-event-person', groupPeople(team, true, ev.type === 'AMARILLA' || ev.type === 'ROJA'), isSub ? ev.playerOutId : ev.personId);
   if (isSub) fillSelect('edit-event-in', groupPeople(team, true, false), ev.playerInId);
   document.getElementById('edit-person-label').textContent = isSub ? 'Sale' : 'Jugador / técnico';
   document.getElementById('edit-in-group').hidden = !isSub;
@@ -1046,7 +1106,7 @@ function buildPlainSummaryText() {
   }
 
   lines.push(
-    `Encuentro: ${localName} ${matchState.score.local} - ${matchState.score.visitante} ${visitName}`,
+    `Encuentro: ${localName} ${scoreText('local')} - ${scoreText('visitante')} ${visitName}`,
     `--------------------------------------------------`,
     `CRONOLOGÍA:`
   );
@@ -1096,10 +1156,10 @@ async function syncWakeLock() {
       wakeLock = null;
     }
   } catch {
-    wakePending = false; // p. ej. modo ahorro de batería
+    wakePending = false;
   }
 }
-// El sistema libera el bloqueo al salir de la app: se pide de nuevo al volver
+
 document.addEventListener('visibilitychange', () => {
   syncWakeLock();
   if (matchState.isRunning) updateClockUI();
@@ -1112,7 +1172,6 @@ const getAlerts = () => {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY_ALERTS)) || []; } catch { return []; }
 };
 
-// El navegador solo permite sonido si se activa con un toque
 function unlockAudio() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) return;
@@ -1139,7 +1198,7 @@ function ring(text) {
 
 function checkAlerts(total) {
   if (!matchState.isRunning) return;
-  const periodStart = matchState.period === 1 ? 0 : 45 * 60;
+  const periodStart = PHASES[matchState.period].start * 60;
   const fired = matchState.fired || (matchState.fired = []);
   getAlerts().forEach(min => {
     const key = `${matchState.period}-${min}`;
@@ -1174,7 +1233,6 @@ document.getElementById('btn-add-alert').addEventListener('click', () => {
   const input = document.getElementById('input-alert-min');
   const min = parseInt(input.value, 10);
   if (!(min >= 1 && min <= 130)) return alert('Escribe un minuto entre 1 y 130.');
-  // Si ese minuto ya ha pasado, no debe sonar ahora
   if (getElapsedSeconds() >= min * 60) (matchState.fired || (matchState.fired = [])).push(`${matchState.period}-${min}`);
   saveAlerts([...new Set([...getAlerts(), min])].sort((a, b) => a - b));
   saveMatch();

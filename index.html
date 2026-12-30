@@ -15,7 +15,7 @@
     <!-- Cabecera con Nuevo Partido, Ayuda y Cargar partido guardado -->
     <header class="top-bar">
       <button id="btn-nuevo-partido" class="btn-top btn-danger-outline">Nuevo Partido</button>
-      <span id="info-inicio" class="match-meta">Sin iniciar</span>
+      <span class="match-meta"></span>
       <div class="top-right-actions">
         <button id="btn-help" class="btn-top btn-help-outline" title="Guía rápida">❓</button>
         <label class="btn-top btn-neutral-outline file-label-top" title="Cargar partido guardado">
@@ -31,8 +31,8 @@
       <div id="clock-display" class="clock">00:00</div>
       <div class="timer-controls">
         <button id="btn-play-pause" class="btn-timer btn-play" aria-label="Play / Pause">▶</button>
-        <button id="btn-part-1" class="btn-timer btn-period active">1</button>
-        <button id="btn-part-2" class="btn-timer btn-period">2</button>
+        <button id="btn-prev" class="btn-timer" disabled>1ª</button>
+        <button id="btn-next" class="btn-timer">2ª</button>
         <button id="btn-alerts" class="btn-timer" aria-label="Avisos">🔔</button>
       </div>
     </section>
@@ -99,19 +99,22 @@
         <div class="help-card">
           <h4>⚙️ 2. Configurar equipos y plantillas</h4>
           <p>Pulsa <strong>⚙️ Configurar</strong> en Local o Visitante. Añade jugadores con dorsal único y marca <strong>T</strong> (11 titulares) o <strong>S</strong> (7 suplentes). Sin marcar = desconvocado.</p>
+          <p><strong>Cuerpo técnico:</strong> <strong>E</strong> = Entrenador, <strong>D</strong> = Delegado, <strong>S</strong> = 2º Entrenador, <strong>F</strong> = Fisio.</p>
           <p>Las plantillas se guardan solas entre partidos y puedes compartirlas con <strong>💾 Guardar Plantilla</strong>.</p>
         </div>
 
         <div class="help-card">
           <h4>⏱️ 3. Cronómetro y descuentos</h4>
           <p><strong>▶ / ⏸:</strong> Usa el reloj interno del móvil (no se atrasa al bloquear pantalla). La pausa pide confirmación y, en marcha, la pantalla se mantiene encendida.</p>
-          <p><strong>1 / 2:</strong> Inicia 1ª parte (<code>00:00</code>) o 2ª parte (<code>45:00</code>). Al llegar al minuto <strong>45</strong> o <strong>90</strong>, los números se ponen en <strong>rojo</strong> para el tiempo añadido. Solo se pueden pulsar con el reloj parado.</p>
+          <p><strong>Botones de fase:</strong> con el reloj parado, el izquierdo vuelve a la fase anterior (recuperando su tiempo) y el derecho pasa a la siguiente. El reloj empieza en <code>45:00</code>, <code>90:00</code> o <code>105:00</code> y se para solo en <code>60:00</code>, <code>105:00</code>, <code>115:00</code> y <code>130:00</code>. El añadido sale en <strong>rojo</strong>. <strong>Nuevo Partido</strong> vuelve a <code>00:00</code>.</p>
+          <p><strong>Penaltis:</strong> pulsa <strong>🎯 Penalti</strong> en cada lanzamiento y marca <strong>Fallado</strong> si no entra.</p>
           <p><strong>🔔 Avisos:</strong> suenan en el minuto elegido, con la app abierta en pantalla.</p>
         </div>
 
         <div class="help-card">
           <h4>⚽ 4. Goles, tarjetas y cambios</h4>
           <p><strong>Gol:</strong> Elige el autor. Si es autogol, pulsa <strong>Propia puerta</strong> (se pondrá en rojo y sumará al rival).</p>
+          <p>Si el equipo no tiene jugadores en la lista, puedes guardar el gol o el penalti sin elegir autor. Si los tiene, es obligatorio elegir (salvo propia puerta).</p>
           <p><strong>Amarilla / Roja:</strong> Tras roja directa o 2ª amarilla, el expulsado deja de aparecer en las listas.</p>
           <p><strong>Cambio:</strong> Elige primero quién <em>sale</em> y luego quién <em>entra</em>.</p>
         </div>
@@ -244,6 +247,9 @@
         <select id="edit-event-period" class="input-text">
           <option value="1">1ª Parte</option>
           <option value="2">2ª Parte</option>
+          <option value="3">1ª Prórroga</option>
+          <option value="4">2ª Prórroga</option>
+          <option value="5">Penaltis</option>
         </select>
 
         <div class="edit-time-row">
