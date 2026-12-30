@@ -712,10 +712,10 @@ body.locked #btn-lock .icon-closed {
   color: var(--yellow);
 }
 
-/* Se va rellenando durante los 2 segundos de pulsación */
+/* Se va rellenando durante 1 segundo de pulsación */
 #btn-lock.pressing {
   background: linear-gradient(var(--primary), var(--primary)) left / 100% 100% no-repeat;
-  animation: lock-fill 2s linear;
+  animation: lock-fill 1s linear;
 }
 
 @keyframes lock-fill {

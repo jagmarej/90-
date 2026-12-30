@@ -1252,7 +1252,7 @@ document.getElementById('btn-add-alert').addEventListener('click', () => {
 });
 document.getElementById('btn-test-alert').addEventListener('click', () => ring('Prueba de aviso'));
 
-// --- BLOQUEO DE PANTALLA (mantener pulsado 2 segundos) ---
+// --- BLOQUEO DE PANTALLA (mantener pulsado 1 segundo) ---
 const lockBtn = document.getElementById('btn-lock');
 let lockTimer = null;
 
@@ -1271,7 +1271,7 @@ function cancelLockPress() {
 lockBtn.addEventListener('pointerdown', () => {
   cancelLockPress();
   lockBtn.classList.add('pressing');
-  lockTimer = setTimeout(toggleLock, 2000);
+  lockTimer = setTimeout(toggleLock, 1000);
 });
 ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => lockBtn.addEventListener(type, cancelLockPress));
 lockBtn.addEventListener('contextmenu', e => e.preventDefault());
