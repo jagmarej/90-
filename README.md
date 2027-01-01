@@ -80,7 +80,6 @@ Al pulsar cualquiera de los botones de cada equipo se captura automáticamente e
   * **Borrar (`🗑️`):** Eliminar una acción errónea (recalcula el marcador y revierte cambios automáticamente).
   * **Filtrar por equipo:** pulsa Local o Visitante para ver solo sus eventos; vuelve a pulsarlo para ver ambos.
   * **Todo / Acta:** el tercer botón alterna entre la información completa y el acta, con los goles (incluida la tanda), tarjetas y cambios. Las estadísticas se ven en las dos vistas. Se combina con el filtro de equipo.
-  * **Copiar** respeta lo que estás viendo; el archivo `.txt` guarda siempre el partido completo.
-  * **📋 Copiar:** Copia el acta en texto plano para pegarla directamente en un grupo de WhatsApp.
+  * **📋 Copiar:** Copia en texto plano lo que estás viendo, para pegarlo directamente en un grupo de WhatsApp. El archivo `.txt` guarda siempre el partido completo.
 * **🏁 Final:** Detiene el cronómetro, marca el partido como finalizado y descarga automáticamente en el teléfono el archivo del encuentro con formato `90'-AAAA-MM-DD_HH-MM.txt`.
 * **📂 Cargar (arriba a la derecha):** Permite abrir en cualquier otro momento un archivo `90'-....txt` guardado anteriormente para revisar el acta dentro de la aplicación.
