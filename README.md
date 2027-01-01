@@ -63,6 +63,8 @@ Al pulsar cualquiera de los botones de cada equipo se captura automáticamente e
 
 ### Asistencias, ocasiones, faltas y estadísticas
 
+* **Sin jugadores en la plantilla:** las tarjetas y los cambios se pueden guardar sin nombre. Para una segunda amarilla usa el botón **Doble amarilla** (no cuenta como roja directa); en los cambios elige de 1 a 7 jugadores, que cuentan como una sola ventana. Todo cuenta en las estadísticas, que incluyen los cambios y las ventanas usadas.
+
 * **⚽ Gol:** permite indicar la asistencia o quién sacó. El mismo jugador significa directo; **Nadie**, que no intervino nadie.
 * **💥 Ocasión:** rematador (o **Sin remate**), tipo de ocasión (opcional) y asistencia. No suma al marcador.
 * **✋ Falta:** se pulsa en el equipo que la comete: quién, a quién y, con el botón **Es penalti**, si lo es.

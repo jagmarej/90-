@@ -161,7 +161,7 @@ function subsAreValid(events, team) {
   const on = new Set(rosters[team].players.filter(p => p.status === 'T').map(p => p.id));
   const gone = new Set();
   return events
-    .filter(e => e.type === 'CAMBIO' && e.team === team)
+    .filter(e => e.type === 'CAMBIO' && e.team === team && e.playerOutId && e.playerInId)
     .sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds))
     .every(e => {
       if (!on.has(e.playerOutId) || on.has(e.playerInId) || gone.has(e.playerInId)) return false;
@@ -788,6 +788,7 @@ function openEventModal(team, type) {
     isOwnGoal: false,
     isMissed: false,
     isPenalty: false,
+    doubleYellow: false,
     noShot: false,
     goalType: ''
   };
@@ -891,6 +892,19 @@ function openEventModal(team, type) {
     listEl.parentElement.appendChild(penBtn);
   }
 
+  if (type === 'AMARILLA' && !groupPeople(team, true, false).length) {
+    const dblBtn = document.createElement('button');
+    dblBtn.type = 'button';
+    dblBtn.id = 'btn-own-goal-toggle';
+    dblBtn.className = 'btn-own-goal-toggle';
+    dblBtn.textContent = 'Doble amarilla';
+    dblBtn.onclick = () => {
+      currentEventContext.doubleYellow = !currentEventContext.doubleYellow;
+      dblBtn.classList.toggle('active-own-goal', currentEventContext.doubleYellow);
+    };
+    listEl.parentElement.appendChild(dblBtn);
+  }
+
   setupExtraFields(team, type);
   updateSaveEventButtonState();
   document.getElementById('modal-event').classList.remove('hidden');
@@ -916,7 +930,8 @@ function selectEventPerson(btnEl, label, personId) {
 function updateSaveEventButtonState() {
   const { selectedPerson, isOwnGoal, noShot, type } = currentEventContext;
   const goalWithoutPlayers = ['GOL', 'PENALTI', 'REMATE', 'FALTA'].includes(type) && !document.querySelector('#event-players-list .player-chip:not(.no-shot)');
-  document.getElementById('btn-save-event').disabled = !(selectedPerson || isOwnGoal || noShot || goalWithoutPlayers);
+  const cardWithoutPlayers = (type === 'AMARILLA' || type === 'ROJA') && !groupPeople(currentEventContext.team, true, false).length;
+  document.getElementById('btn-save-event').disabled = !(selectedPerson || isOwnGoal || noShot || goalWithoutPlayers || cardWithoutPlayers);
 }
 
 document.getElementById('btn-save-event').addEventListener('click', () => {
@@ -942,13 +957,13 @@ document.getElementById('btn-save-event').addEventListener('click', () => {
     }
   } else if (type === 'AMARILLA') {
     const prevYellows = selectedPersonId ? getYellowCountForPerson(team, selectedPersonId) : 0;
-    if (prevYellows >= 1) {
-      detail = `2ª AMARILLA Y EXPULSIÓN a ${selectedPerson}`;
+    if (prevYellows >= 1 || currentEventContext.doubleYellow) {
+      detail = selectedPerson ? `2ª AMARILLA Y EXPULSIÓN a ${selectedPerson}` : `2ª AMARILLA Y EXPULSIÓN (${rosters[team].name})`;
     } else {
-      detail = `AMARILLA a ${selectedPerson}`;
+      detail = selectedPerson ? `AMARILLA a ${selectedPerson}` : `AMARILLA (${rosters[team].name})`;
     }
   } else if (type === 'ROJA') {
-    detail = `ROJA DIRECTA (EXPULSIÓN) a ${selectedPerson}`;
+    detail = selectedPerson ? `ROJA DIRECTA (EXPULSIÓN) a ${selectedPerson}` : `ROJA DIRECTA (${rosters[team].name})`;
   }
 
   const extra = getExtraData(team, type, selectedPerson, selectedPersonId, detail);
@@ -1031,6 +1046,29 @@ function openSubModal(team) {
     inList.appendChild(btn);
   });
 
+  // Sin titulares o sin suplentes en la plantilla se anota el cambio sin nombres
+  const has = status => rosters[team].players.some(p => p.status === status);
+  const anonymous = !has('T') || !has('S');
+  document.getElementById('sub-named').hidden = anonymous;
+  document.getElementById('sub-count-group').hidden = !anonymous;
+  const countList = document.getElementById('sub-count-list');
+  countList.innerHTML = '';
+  if (anonymous) {
+    currentSubContext.anonymous = true;
+    for (let n = 1; n <= MAX_SUBS; n++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'player-chip';
+      btn.textContent = n;
+      btn.onclick = () => {
+        currentSubContext.count = n;
+        countList.querySelectorAll('button').forEach(x => x.classList.toggle('selected', x === btn));
+        document.getElementById('btn-save-sub').disabled = false;
+      };
+      countList.appendChild(btn);
+    }
+  }
+
   document.getElementById('modal-sub').classList.remove('hidden');
 }
 
@@ -1082,13 +1120,27 @@ function updateSubPreview() {
   document.getElementById('btn-save-sub').disabled = total === 0 || outs.length !== ins.length;
 }
 document.getElementById('btn-save-sub').addEventListener('click', () => {
-  const { team, capturedSeconds, minuteLabel, inPlay, outs, ins } = currentSubContext;
+  const { team, capturedSeconds, minuteLabel, inPlay, outs, ins, anonymous, count } = currentSubContext;
 
   // Aviso (sin bloquear) si este cambio abre una ventana de más
   const draft = { type: 'CAMBIO', team, period: matchState.period, totalSeconds: capturedSeconds, inPlay };
   const windows = countSubWindows([...matchState.events, draft], team);
   if (windows > getMaxWindows() && windows > countSubWindows(matchState.events, team) &&
       !confirm(`Sería la ventana ${windows} de ${getMaxWindows()}. ¿Guardar de todos modos?`)) return;
+
+  // Sin nombres: un evento por jugador cambiado, todos en la misma ventana
+  for (let i = 0; anonymous && i < count; i++) {
+    matchState.events.push({
+      id: `ev_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+      totalSeconds: capturedSeconds,
+      minuteLabel,
+      period: matchState.period,
+      team,
+      type: 'CAMBIO',
+      inPlay,
+      detail: `CAMBIO (${rosters[team].name})`
+    });
+  }
 
   // Un evento por pareja, para poder editar o borrar cada cambio por separado
   outs.forEach(({ player: playerOut }, i) => {
@@ -1551,7 +1603,9 @@ function getStats() {
     ['Faltas cometidas', ...count(own('FALTA'))],
     ['Penaltis cometidos', ...count((e, team) => own('FALTA')(e, team) && e.penalty)],
     ['Amarillas', ...count(card('AMARILLA'))],
-    ['Rojas directas', ...count(card('ROJA'))]
+    ['Rojas directas', ...count(card('ROJA'))],
+    ['Cambios', ...count(own('CAMBIO'))],
+    ['Ventanas de cambios', ...['local', 'visitante'].map(team => countSubWindows(matchState.events, team))]
   ];
 }
 
