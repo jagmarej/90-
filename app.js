@@ -107,7 +107,7 @@ function cardMark(team, personId) {
 function eventIcon(ev) {
   if (ev.type === 'AMARILLA') return ev.detail.startsWith('2ª') ? '🟨🟥' : '🟨';
   if (ev.type === 'PENALTI') return ev.scored ? '🎯✅' : '🎯❌';
-  return { GOL: '⚽', ROJA: '🟥', CAMBIO: '🔄' }[ev.type] || '';
+  return { REMATE: '💥', CORNER: '🚩', FALTA: '✋', GOL: '⚽', ROJA: '🟥', CAMBIO: '🔄' }[ev.type] || '';
 }
 
 function getOnField(team) {
@@ -147,6 +147,7 @@ function setGoalType(detail, goalType) {
 }
 
 function buildDetail(ev, person) {
+  if (ev.type === 'GOL' && ev.assistText) return buildDetail({ ...ev, assistText: '' }, person) + ev.assistText;
   if (ev.type === 'PENALTI') return `PENALTI ${ev.scored ? 'MARCADO' : 'FALLADO'} por ${person}`;
   if (ev.type === 'GOL') {
     const own = ev.cardTeam && ev.cardTeam !== ev.team;
@@ -786,11 +787,13 @@ function openEventModal(team, type) {
     selectedPersonId: null,
     isOwnGoal: false,
     isMissed: false,
+    isPenalty: false,
+    noShot: false,
     goalType: ''
   };
 
   document.getElementById('event-modal-title').textContent =
-    `${type} - ${rosters[team].name}`;
+    `${type === 'REMATE' ? 'OCASIÓN' : type} - ${rosters[team].name}`;
   document.getElementById('event-minute-display').textContent = minuteLabel;
 
   const listEl = document.getElementById('event-players-list');
@@ -819,7 +822,18 @@ function openEventModal(team, type) {
     });
   });
 
-  document.getElementById('goal-type-group').hidden = type !== 'GOL';
+  // "Sin remate" funciona como un jugador más (p. ej. un córner que nadie remata)
+  if (type === 'REMATE') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'player-chip no-shot';
+    btn.textContent = 'Sin remate';
+    btn.onclick = () => selectEventPerson(btn, null, null);
+    listEl.appendChild(btn);
+  }
+
+  document.getElementById('goal-type-group').hidden = type !== 'GOL' && type !== 'REMATE';
+  document.getElementById('goal-type-label').textContent = `Tipo de ${type === 'REMATE' ? 'ocasión' : 'gol'} (opcional)`;
   const typeList = document.getElementById('goal-type-list');
   typeList.innerHTML = '';
   GOAL_TYPES.forEach(name => {
@@ -832,6 +846,7 @@ function openEventModal(team, type) {
       currentEventContext.goalType = currentEventContext.goalType === name ? '' : name;
       typeList.querySelectorAll('button').forEach(b =>
         b.classList.toggle('selected', b.textContent === currentEventContext.goalType));
+      updateExtraLabel();
     };
     typeList.appendChild(btn);
   });
@@ -863,11 +878,34 @@ function openEventModal(team, type) {
     listEl.parentElement.appendChild(missBtn);
   }
 
+  if (type === 'FALTA' && isExtended()) {
+    const penBtn = document.createElement('button');
+    penBtn.type = 'button';
+    penBtn.id = 'btn-own-goal-toggle';
+    penBtn.className = 'btn-own-goal-toggle';
+    penBtn.textContent = 'Es penalti';
+    penBtn.onclick = () => {
+      currentEventContext.isPenalty = !currentEventContext.isPenalty;
+      penBtn.classList.toggle('active-own-goal', currentEventContext.isPenalty);
+    };
+    listEl.parentElement.appendChild(penBtn);
+  }
+
+  setupExtraFields(team, type);
   updateSaveEventButtonState();
   document.getElementById('modal-event').classList.remove('hidden');
 }
 
 function selectEventPerson(btnEl, label, personId) {
+  const isNoShot = btnEl.classList.contains('no-shot');
+  // Un segundo toque quita "Sin remate"
+  if (isNoShot && currentEventContext.noShot) {
+    btnEl.classList.remove('selected');
+    currentEventContext.noShot = false;
+    updateSaveEventButtonState();
+    return;
+  }
+  currentEventContext.noShot = isNoShot;
   document.querySelectorAll('#event-players-list .player-chip').forEach(b => b.classList.remove('selected'));
   btnEl.classList.add('selected');
   currentEventContext.selectedPerson = label;
@@ -876,9 +914,9 @@ function selectEventPerson(btnEl, label, personId) {
 }
 
 function updateSaveEventButtonState() {
-  const { selectedPerson, isOwnGoal, type } = currentEventContext;
-  const goalWithoutPlayers = (type === 'GOL' || type === 'PENALTI') && !document.querySelector('#event-players-list .player-chip');
-  document.getElementById('btn-save-event').disabled = !(selectedPerson || isOwnGoal || goalWithoutPlayers);
+  const { selectedPerson, isOwnGoal, noShot, type } = currentEventContext;
+  const goalWithoutPlayers = ['GOL', 'PENALTI', 'REMATE', 'FALTA'].includes(type) && !document.querySelector('#event-players-list .player-chip:not(.no-shot)');
+  document.getElementById('btn-save-event').disabled = !(selectedPerson || isOwnGoal || noShot || goalWithoutPlayers);
 }
 
 document.getElementById('btn-save-event').addEventListener('click', () => {
@@ -913,10 +951,13 @@ document.getElementById('btn-save-event').addEventListener('click', () => {
     detail = `ROJA DIRECTA (EXPULSIÓN) a ${selectedPerson}`;
   }
 
-  const goalType = type === 'GOL' ? currentEventContext.goalType : '';
+  const extra = getExtraData(team, type, selectedPerson, selectedPersonId, detail);
+  detail = extra.detail;
+  const goalType = type === 'GOL' || type === 'REMATE' ? currentEventContext.goalType : '';
   if (goalType) detail = setGoalType(detail, goalType);
 
   matchState.events.push({
+    ...extra.fields,
     goalType,
     id: `ev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     totalSeconds: capturedSeconds,
@@ -1114,8 +1155,9 @@ function renderSummaryTimeline() {
     btn.classList.toggle('active', f === summaryFilter);
   });
 
+  renderStats();
   const sorted = matchState.events
-    .filter(ev => matchesFilter(ev, summaryFilter))
+    .filter(ev => matchesFilter(ev, summaryFilter) && isVisible(ev))
     .sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds));
 
   if (sorted.length === 0) {
@@ -1161,6 +1203,10 @@ window.openEditEventModal = (eventId) => {
   if (!ev) return;
 
   editingEventId = eventId;
+  const noPerson = EXT_TYPES.includes(ev.type);
+  ['edit-person-label', 'edit-event-person'].forEach(id => {
+    document.getElementById(id).style.display = noPerson ? 'none' : '';
+  });
   const periodSelect = document.getElementById('edit-event-period');
   periodSelect.value = String(ev.period);
   periodSelect.disabled = ev.type === 'PENALTI';
@@ -1273,7 +1319,7 @@ function buildPlainSummaryText(filter = 'todo') {
   );
 
   const sorted = matchState.events
-    .filter(ev => matchesFilter(ev, filter))
+    .filter(ev => matchesFilter(ev, filter) && isVisible(ev))
     .sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds));
 
   if (sorted.length === 0) {
@@ -1283,6 +1329,11 @@ function buildPlainSummaryText(filter = 'todo') {
       const teamLabel = ev.team === 'local' ? localName.toUpperCase() : visitName.toUpperCase();
       lines.push(`${ev.minuteLabel} | [${teamLabel}] ${ev.detail}`);
     });
+  }
+
+  if (isExtended()) {
+    lines.push('', `ESTADÍSTICAS (${localName} / ${visitName}):`,
+      ...getStats().map(([label, a, b]) => `${label}: ${a} / ${b}`));
   }
 
   return lines.join('\n');
@@ -1425,3 +1476,97 @@ lockBtn.addEventListener('pointerdown', () => {
 });
 ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => lockBtn.addEventListener(type, cancelLockPress));
 lockBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+// --- VERSIÓN EXTENDIDA ---
+const EXT_TYPES = ['REMATE', 'CORNER', 'FALTA'];
+const STORAGE_KEY_MODE = 'delegado_mode_v1';
+const isExtended = () => document.body.classList.contains('extended');
+// En la versión básica los eventos extendidos se ocultan, pero no se borran
+const isVisible = ev => isExtended() || !EXT_TYPES.includes(ev.type);
+const modeBtn = document.getElementById('btn-mode');
+
+function setMode(extended) {
+  document.body.classList.toggle('extended', extended);
+  modeBtn.textContent = extended ? 'E' : 'B';
+  modeBtn.title = extended ? 'Versión extendida' : 'Versión básica';
+  localStorage.setItem(STORAGE_KEY_MODE, extended ? 'E' : 'B');
+}
+setMode(localStorage.getItem(STORAGE_KEY_MODE) === 'E');
+modeBtn.addEventListener('click', () => setMode(!isExtended()));
+
+// Segundo protagonista (quien asiste, saca o recibe la falta)
+function updateExtraLabel() {
+  const { type, goalType } = currentEventContext;
+  document.getElementById('extra-label').textContent = type === 'FALTA' ? 'A quién'
+    : goalType === 'Córner' ? 'Quién lo sacó' : 'Asistencia / quién sacó';
+}
+
+function setupExtraFields(team, type) {
+  const show = isExtended() && ['GOL', 'REMATE', 'FALTA'].includes(type);
+  document.getElementById('extra-group').hidden = !show;
+  const select = document.getElementById('extra-person');
+  select.innerHTML = '';
+  select.people = [];
+  if (!show) return;
+  updateExtraLabel();
+  const other = type === 'FALTA' ? (team === 'local' ? 'visitante' : 'local') : team;
+  select.add(new Option(type === 'FALTA' ? '— Sin indicar —' : '— Nadie —', ''));
+  groupPeople(other, false, false).forEach(([, list]) => list.forEach(p => {
+    select.add(new Option(p.name, select.people.length));
+    select.people.push(p);
+  }));
+}
+
+function getExtraData(team, type, person, personId, detail) {
+  const fields = {};
+  if (!isExtended() || !['GOL', 'REMATE', 'FALTA'].includes(type)) return { detail, fields };
+  const select = document.getElementById('extra-person');
+  const second = select.value === '' ? null : select.people[select.value];
+  const who = person || rosters[team].name;
+  if (second) fields.assistId = second.id;
+
+  if (type === 'FALTA') {
+    fields.penalty = currentEventContext.isPenalty;
+    detail = `FALTA${fields.penalty ? ' (PENALTI)' : ''} de ${who}` + (second ? ` a ${second.label}` : '');
+  } else {
+    if (type === 'REMATE') {
+      fields.shot = !currentEventContext.noShot;
+      detail = fields.shot ? `OCASIÓN de ${who}` : `OCASIÓN sin remate (${rosters[team].name})`;
+    }
+    const corner = currentEventContext.goalType === 'Córner';
+    if (second) {
+      fields.assistText = second.id === personId ? ' · Directo' : ` · ${corner ? 'Saca' : 'Asist'}: ${second.label}`;
+    }
+    detail += fields.assistText || '';
+  }
+  return { detail, fields };
+}
+
+function getStats() {
+  const count = test => ['local', 'visitante'].map(team =>
+    matchState.events.filter(e => e.period !== 5 && test(e, team)).length);
+  const own = type => (e, team) => e.type === type && e.team === team;
+  // CORNER: partidos anotados con la versión anterior
+  const isCorner = (e, team) => e.team === team && (e.type === 'CORNER' ||
+    (e.goalType === 'Córner' && (e.type === 'REMATE' || (e.type === 'GOL' && (e.cardTeam || e.team) === team))));
+  const card = type => (e, team) => e.type === type && (e.cardTeam || e.team) === team;
+  return [
+    ['Goles', ...count(own('GOL'))],
+    ['Ocasiones', ...count((e, team) => e.team === team &&
+      (e.type === 'REMATE' || (e.type === 'GOL' && (e.cardTeam || e.team) === team)))],
+    ['Córners', ...count(isCorner)],
+    ['Córners rematados', ...count((e, team) => isCorner(e, team) && (e.type === 'GOL' || e.shot))],
+    ['Faltas cometidas', ...count(own('FALTA'))],
+    ['Penaltis cometidos', ...count((e, team) => own('FALTA')(e, team) && e.penalty)],
+    ['Amarillas', ...count(card('AMARILLA'))],
+    ['Rojas directas', ...count(card('ROJA'))]
+  ];
+}
+
+function renderStats() {
+  const box = document.getElementById('summary-stats');
+  box.hidden = !isExtended();
+  const row = (cells, tag) => `<tr>${cells.map(c => `<${tag}>${esc(c)}</${tag}>`).join('')}</tr>`;
+  box.innerHTML = '<table>' + row(['Estadísticas', rosters.local.name, rosters.visitante.name], 'th') +
+    getStats().map(r => row(r, 'td')).join('') + '</table>';
+}
