@@ -14,12 +14,11 @@
   <div class="app-container">
     <!-- Cabecera con Nuevo, Ayuda y Cargar partido guardado -->
     <header class="top-bar">
-      <button id="btn-nuevo-partido" class="btn-top btn-danger-outline">Nuevo</button>
+      <button id="btn-nuevo-partido" class="btn-top btn-danger-outline">Nuevo Partido</button>
       <span class="match-meta">
         <button type="button" id="btn-lock" class="btn-top" aria-label="Mantener 1 segundo para bloquear o desbloquear"><svg class="icon-open" viewBox="0 0 32 24" width="28" height="21" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="14" height="11" rx="2" fill="currentColor"/><path d="M15 11V7a5 5 0 0 1 10 0v3"/></svg><svg class="icon-closed" viewBox="0 0 32 24" width="28" height="21" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="14" height="11" rx="2" fill="currentColor"/><path d="M7 11V7a4 4 0 0 1 8 0v4"/></svg></button>
       </span>
       <div class="top-right-actions">
-        <button type="button" id="btn-mode" class="btn-top btn-neutral-outline">B</button>
         <button id="btn-help" class="btn-top btn-help-outline" title="Guía rápida">❓</button>
         <label class="btn-top btn-neutral-outline file-label-top" title="Cargar partido guardado">
           📂 Cargar
@@ -114,7 +113,7 @@
         <div class="help-card">
           <h4>⏱️ 3. Cronómetro y descuentos</h4>
           <p><strong>▶ / ⏸:</strong> Usa el reloj interno del móvil (no se atrasa al bloquear pantalla). La pausa pide confirmación y, en marcha, la pantalla se mantiene encendida.</p>
-          <p><strong>Botones de fase:</strong> con el reloj parado, el izquierdo vuelve a la fase anterior (recuperando su tiempo) y el derecho pasa a la siguiente. El reloj empieza en <code>45:00</code>, <code>90:00</code> o <code>105:00</code> y se para solo en <code>60:00</code>, <code>105:00</code>, <code>115:00</code> y <code>130:00</code>. El añadido sale en <strong>rojo</strong>. <strong>Nuevo</strong> vuelve a <code>00:00</code>.</p>
+          <p><strong>Botones de fase:</strong> con el reloj parado, el izquierdo vuelve a la fase anterior (recuperando su tiempo) y el derecho pasa a la siguiente. El reloj empieza en <code>45:00</code>, <code>90:00</code> o <code>105:00</code> y se para solo en <code>60:00</code>, <code>105:00</code>, <code>115:00</code> y <code>130:00</code>. El añadido sale en <strong>rojo</strong>. <strong>Nuevo Partido</strong> vuelve a <code>00:00</code>.</p>
           <p><strong>Penaltis:</strong> pulsa <strong>🎯 Penalti</strong> en cada lanzamiento y marca <strong>Fallado</strong> si no entra.</p>
           <p><strong>🔔 Avisos:</strong> suenan en el minuto elegido, con la app abierta en pantalla.</p>
           <p><strong>🔓 / 🔒 Bloqueo:</strong> mantén pulsado 1 segundo para bloquear todos los botones, y otro segundo para desbloquear.</p>
@@ -122,7 +121,8 @@
 
         <div class="help-card">
           <h4>⚽ 4. Goles, tarjetas y cambios</h4>
-          <p><strong>B / E:</strong> versión básica o extendida. La extendida añade Ocasión (incluidos los córners), Falta, asistencias y estadísticas en el Resumen. Cambiar de versión no borra datos.</p>
+          <p><strong>Ocasión:</strong> elige el rematador o <strong>Sin remate</strong> y, si quieres, el tipo y la asistencia. No suma al marcador.</p>
+          <p><strong>Falta:</strong> se pulsa en el equipo que la comete; marca <strong>Es penalti</strong> si lo es.</p>
           <p><strong>Gol:</strong> Elige el autor. Si es autogol, pulsa <strong>Propia puerta</strong> (se pondrá en rojo y sumará al rival).</p>
           <p>Si quieres, indica el tipo de gol: Falta, Córner, Penalti, Organizado, Transición o Intercepción.</p>
           <p>Si el equipo no tiene jugadores en la lista, puedes guardar el gol o el penalti sin elegir autor. Si los tiene, es obligatorio elegir (salvo propia puerta).</p>
@@ -132,7 +132,7 @@
 
         <div class="help-card">
           <h4>📋 5. Resumen, editar y Final</h4>
-          <p>En <strong>📋 Resumen</strong> puedes editar (<code>✏️</code>) o borrar (<code>🗑️</code>) eventos y copiar el acta para WhatsApp. Con los botones de equipo puedes filtrar y copiar solo sus eventos.</p>
+          <p>En <strong>📋 Resumen</strong> puedes editar (<code>✏️</code>) o borrar (<code>🗑️</code>) eventos y copiar el acta para WhatsApp. Pulsa un equipo para ver solo sus eventos y vuelve a pulsarlo para ver ambos. El botón <strong>Todo</strong> cambia a <strong>Acta</strong> (goles, tarjetas y cambios, con las estadísticas). <strong>Copiar</strong> copia lo que estás viendo.</p>
           <p>Al pulsar <strong>🏁 Final</strong> se cierra el encuentro y se descarga el archivo <code>90'-AAAA-MM-DD_HH-MM.txt</code>, que podrás volver a abrir cualquier día con <strong>📂 Cargar</strong>.</p>
         </div>
       </div>
@@ -256,7 +256,7 @@
           <button type="button" class="btn-secondary-sm" data-filter="todo">Todo</button>
         </div>
         <div id="events-timeline-list" class="timeline-list"></div>
-        <div id="summary-stats" class="summary-header-card stats-card" hidden></div>
+        <div id="summary-stats" class="summary-header-card stats-card"></div>
       </div>
       <div class="modal-footer footer-split">
         <button id="btn-copy-summary" class="btn-secondary-full">📋 Copiar</button>

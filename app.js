@@ -878,7 +878,7 @@ function openEventModal(team, type) {
     listEl.parentElement.appendChild(missBtn);
   }
 
-  if (type === 'FALTA' && isExtended()) {
+  if (type === 'FALTA') {
     const penBtn = document.createElement('button');
     penBtn.type = 'button';
     penBtn.id = 'btn-own-goal-toggle';
@@ -1115,20 +1115,27 @@ document.getElementById('btn-save-sub').addEventListener('click', () => {
 // --- RESUMEN COMÚN + EDITAR / BORRAR ---
 document.getElementById('btn-resumen-global').addEventListener('click', openSummaryModal);
 
-// Filtro del resumen: 'todo', 'local' o 'visitante'
+// Filtro del resumen: equipo ('todo' = ambos, 'local' o 'visitante') y vista Todo / Acta
 let summaryFilter = 'todo';
+let actaOnly = false;
+// El Acta recoge goles (incluida la tanda), tarjetas y cambios
+const ACTA_TYPES = ['GOL', 'PENALTI', 'AMARILLA', 'ROJA', 'CAMBIO'];
+const inView = (ev, acta) => !acta || ACTA_TYPES.includes(ev.type);
 // Un gol en propia puerta aparece en los dos equipos: quien lo marca y quien lo recibe
 const matchesFilter = (ev, filter) => filter === 'todo' || ev.team === filter || ev.cardTeam === filter;
 
 document.querySelectorAll('#summary-filters button').forEach(btn => {
   btn.addEventListener('click', () => {
-    summaryFilter = btn.dataset.filter;
+    const f = btn.dataset.filter;
+    if (f === 'todo') actaOnly = !actaOnly;
+    else summaryFilter = summaryFilter === f ? 'todo' : f; // segundo toque: ambos equipos
     renderSummaryTimeline();
   });
 });
 
 function openSummaryModal() {
   summaryFilter = 'todo';
+  actaOnly = false;
   renderSummaryTimeline();
   document.getElementById('modal-summary').classList.remove('hidden');
 }
@@ -1151,13 +1158,13 @@ function renderSummaryTimeline() {
 
   document.querySelectorAll('#summary-filters button').forEach(btn => {
     const f = btn.dataset.filter;
-    btn.textContent = f === 'todo' ? 'Todo' : f === 'local' ? localName : visitName;
-    btn.classList.toggle('active', f === summaryFilter);
+    btn.textContent = f === 'todo' ? (actaOnly ? 'Acta' : 'Todo') : f === 'local' ? localName : visitName;
+    btn.classList.toggle('active', f === 'todo' || f === summaryFilter);
   });
 
   renderStats();
   const sorted = matchState.events
-    .filter(ev => matchesFilter(ev, summaryFilter) && isVisible(ev))
+    .filter(ev => matchesFilter(ev, summaryFilter) && inView(ev, actaOnly))
     .sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds));
 
   if (sorted.length === 0) {
@@ -1298,7 +1305,7 @@ document.getElementById('btn-save-edit-event').addEventListener('click', () => {
   closeModal('modal-edit-event');
 });
 
-function buildPlainSummaryText(filter = 'todo') {
+function buildPlainSummaryText(filter = 'todo', acta = false) {
   const localName = rosters.local.name || 'Local';
   const visitName = rosters.visitante.name || 'Visitante';
   const fechaInicio = matchState.startDateFormatted || new Date().toLocaleString('es-ES');
@@ -1319,7 +1326,7 @@ function buildPlainSummaryText(filter = 'todo') {
   );
 
   const sorted = matchState.events
-    .filter(ev => matchesFilter(ev, filter) && isVisible(ev))
+    .filter(ev => matchesFilter(ev, filter) && inView(ev, acta))
     .sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds));
 
   if (sorted.length === 0) {
@@ -1331,16 +1338,14 @@ function buildPlainSummaryText(filter = 'todo') {
     });
   }
 
-  if (isExtended()) {
-    lines.push('', `ESTADÍSTICAS (${localName} / ${visitName}):`,
-      ...getStats().map(([label, a, b]) => `${label}: ${a} / ${b}`));
-  }
+  lines.push('', `ESTADÍSTICAS (${localName} / ${visitName}):`,
+    ...getStats().map(([label, a, b]) => `${label}: ${a} / ${b}`));
 
   return lines.join('\n');
 }
 
 document.getElementById('btn-copy-summary').addEventListener('click', () => {
-  const text = buildPlainSummaryText(summaryFilter);
+  const text = buildPlainSummaryText(summaryFilter, actaOnly);
   navigator.clipboard.writeText(text).then(() => alert('Resumen copiado al portapapeles'));
 });
 
@@ -1477,22 +1482,9 @@ lockBtn.addEventListener('pointerdown', () => {
 ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => lockBtn.addEventListener(type, cancelLockPress));
 lockBtn.addEventListener('contextmenu', e => e.preventDefault());
 
-// --- VERSIÓN EXTENDIDA ---
+// --- OCASIONES Y FALTAS ---
+// CORNER: eventos de partidos anotados con una versión anterior
 const EXT_TYPES = ['REMATE', 'CORNER', 'FALTA'];
-const STORAGE_KEY_MODE = 'delegado_mode_v1';
-const isExtended = () => document.body.classList.contains('extended');
-// En la versión básica los eventos extendidos se ocultan, pero no se borran
-const isVisible = ev => isExtended() || !EXT_TYPES.includes(ev.type);
-const modeBtn = document.getElementById('btn-mode');
-
-function setMode(extended) {
-  document.body.classList.toggle('extended', extended);
-  modeBtn.textContent = extended ? 'E' : 'B';
-  modeBtn.title = extended ? 'Versión extendida' : 'Versión básica';
-  localStorage.setItem(STORAGE_KEY_MODE, extended ? 'E' : 'B');
-}
-setMode(localStorage.getItem(STORAGE_KEY_MODE) === 'E');
-modeBtn.addEventListener('click', () => setMode(!isExtended()));
 
 // Segundo protagonista (quien asiste, saca o recibe la falta)
 function updateExtraLabel() {
@@ -1502,7 +1494,7 @@ function updateExtraLabel() {
 }
 
 function setupExtraFields(team, type) {
-  const show = isExtended() && ['GOL', 'REMATE', 'FALTA'].includes(type);
+  const show = ['GOL', 'REMATE', 'FALTA'].includes(type);
   document.getElementById('extra-group').hidden = !show;
   const select = document.getElementById('extra-person');
   select.innerHTML = '';
@@ -1519,7 +1511,7 @@ function setupExtraFields(team, type) {
 
 function getExtraData(team, type, person, personId, detail) {
   const fields = {};
-  if (!isExtended() || !['GOL', 'REMATE', 'FALTA'].includes(type)) return { detail, fields };
+  if (!['GOL', 'REMATE', 'FALTA'].includes(type)) return { detail, fields };
   const select = document.getElementById('extra-person');
   const second = select.value === '' ? null : select.people[select.value];
   const who = person || rosters[team].name;
@@ -1565,7 +1557,6 @@ function getStats() {
 
 function renderStats() {
   const box = document.getElementById('summary-stats');
-  box.hidden = !isExtended();
   const row = (cells, tag) => `<tr>${cells.map(c => `<${tag}>${esc(c)}</${tag}>`).join('')}</tr>`;
   box.innerHTML = '<table>' + row(['Estadísticas', rosters.local.name, rosters.visitante.name], 'th') +
     getStats().map(r => row(r, 'td')).join('') + '</table>';

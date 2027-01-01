@@ -209,7 +209,7 @@ body {
 
 .btn-action {
   width: 100%;
-  padding: 13px 8px;
+  padding: 9px 8px;
   border-radius: 10px;
   border: none;
   font-size: 0.95rem;
@@ -773,18 +773,14 @@ body.locked #btn-lock {
   font-size: 0.8rem;
 }
 
-.btn-ext { display: none; border-left: 5px solid var(--text-muted); }
-body.extended .btn-ext { display: block; }
+.btn-ext { border-left: 5px solid var(--text-muted); }
 .btn-chance { border-left-color: #f97316; }
-body.extended .btn-action { padding-top: 9px; padding-bottom: 9px; }
-body.extended #btn-mode { background: var(--primary); border-color: var(--primary); }
 .stats-card { margin-top: 12px; }
 .stats-card table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .stats-card th, .stats-card td { padding: 3px; text-align: center; overflow-wrap: anywhere; }
 .stats-card tr > :first-child { text-align: left; width: 46%; }
 
-/* Versión y ayuda: mismo tamaño */
-#btn-mode,
+/* Botón de ayuda */
 #btn-help {
   width: 40px;
   height: 36px;
