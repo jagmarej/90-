@@ -504,7 +504,7 @@ function renderMainUI() {
     const team = btn.closest('.team-card').dataset.team;
     // En la tanda se muestra cuántos lleva lanzados cada equipo (marcados y fallados)
     const taken = matchState.events.filter(e => e.type === 'PENALTI' && e.team === team).length;
-    btn.textContent = isPenalties ? `🎯 Penalti (${taken})` : '⚽ Gol';
+    btn.textContent = isPenalties ? `🎯 Penalti (${taken})` : '💥 Ocasión';
   });
 
   document.getElementById('period-label').textContent = matchState.isFinished
@@ -770,8 +770,11 @@ document.getElementById('input-import-roster').addEventListener('change', (e) =>
 });
 
 // --- EVENTOS (GOL / AMARILLA / ROJA / PENALTI) ---
+const RESULTS = { parada: 'Parada', fuera: 'Fuera', sin: 'Sin remate' };
+
 function openEventModal(team, type) {
-  if (matchState.period === 5 && type === 'GOL') type = 'PENALTI';
+  // El botón Ocasión abre la ocasión; dentro se marca si fue gol
+  if (type === 'GOL') type = matchState.period === 5 ? 'PENALTI' : 'REMATE';
   let capturedSeconds = getElapsedSeconds();
   if (matchState.period === 5) {
     capturedSeconds += matchState.events.filter(e => e.period === 5).length;
@@ -812,7 +815,7 @@ function openEventModal(team, type) {
     const heading = document.createElement('div');
     heading.className = 'group-title';
     heading.textContent = title;
-    listEl.appendChild(heading);
+    if (isCard) listEl.appendChild(heading);
     free.forEach(p => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -822,16 +825,6 @@ function openEventModal(team, type) {
       listEl.appendChild(btn);
     });
   });
-
-  // "Sin remate" funciona como un jugador más (p. ej. un córner que nadie remata)
-  if (type === 'REMATE') {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'player-chip no-shot';
-    btn.textContent = 'Sin remate';
-    btn.onclick = () => selectEventPerson(btn, null, null);
-    listEl.appendChild(btn);
-  }
 
   document.getElementById('goal-type-group').hidden = type !== 'GOL' && type !== 'REMATE';
   document.getElementById('goal-type-label').textContent = `Tipo de ${type === 'REMATE' ? 'ocasión' : 'gol'} (opcional)`;
@@ -851,6 +844,52 @@ function openEventModal(team, type) {
     };
     typeList.appendChild(btn);
   });
+
+  if (type === 'REMATE') {
+    const row = document.createElement('div');
+    row.id = 'btn-own-goal-toggle';
+    row.className = 'goal-row';
+    row.innerHTML = '<button type="button" class="btn-own-goal-toggle">⚽ Gol</button><button type="button" class="btn-own-goal-toggle" disabled>Propia puerta</button>';
+    const [goalBtn, ownBtn] = row.children;
+    const results = document.createElement('div');
+    results.className = 'result-row';
+    const resultBtns = Object.entries(RESULTS).map(([key, label]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-own-goal-toggle';
+      btn.textContent = label;
+      btn.onclick = () => {
+        const c = currentEventContext;
+        c.result = c.result === key ? '' : key;
+        c.noShot = c.result === 'sin';
+        c.isGoal = c.isOwnGoal = false;
+        paint();
+      };
+      results.appendChild(btn);
+      return [key, btn];
+    });
+    const paint = () => {
+      goalBtn.classList.toggle('active-goal', !!currentEventContext.isGoal);
+      ownBtn.disabled = !currentEventContext.isGoal;
+      ownBtn.classList.toggle('active-own-goal', currentEventContext.isOwnGoal);
+      resultBtns.forEach(([key, btn]) => btn.classList.toggle('active-result', currentEventContext.result === key));
+      updateSaveEventButtonState();
+    };
+    goalBtn.onclick = () => {
+      const c = currentEventContext;
+      c.isGoal = !c.isGoal;
+      c.isOwnGoal = false;
+      c.result = '';
+      c.noShot = false;
+      paint();
+    };
+    ownBtn.onclick = () => { currentEventContext.isOwnGoal = !currentEventContext.isOwnGoal; paint(); };
+    const wrap = document.createElement('div');
+    wrap.id = row.id;
+    row.removeAttribute('id');
+    wrap.append(row, results);
+    listEl.parentElement.insertBefore(wrap, listEl.previousElementSibling);
+  }
 
   if (type === 'GOL') {
     const ownGoalBtn = document.createElement('button');
@@ -919,7 +958,6 @@ function selectEventPerson(btnEl, label, personId) {
     updateSaveEventButtonState();
     return;
   }
-  currentEventContext.noShot = isNoShot;
   document.querySelectorAll('#event-players-list .player-chip').forEach(b => b.classList.remove('selected'));
   btnEl.classList.add('selected');
   currentEventContext.selectedPerson = label;
@@ -935,6 +973,7 @@ function updateSaveEventButtonState() {
 }
 
 document.getElementById('btn-save-event').addEventListener('click', () => {
+  if (currentEventContext.isGoal) currentEventContext.type = 'GOL';
   const { team, type, capturedSeconds, minuteLabel, selectedPerson, selectedPersonId, isOwnGoal } = currentEventContext;
   const opponentTeam = team === 'local' ? 'visitante' : 'local';
 
@@ -1393,6 +1432,13 @@ function buildPlainSummaryText(filter = 'todo', acta = false) {
   lines.push('', `ESTADÍSTICAS (${localName} / ${visitName}):`,
     ...getStats().map(([label, a, b]) => `${label}: ${a} / ${b}`));
 
+  statTeams(filter).forEach(team => {
+    const players = getPlayerStats(team);
+    if (players.length) {
+      lines.push('', `JUGADORES ${rosters[team].name.toUpperCase()}:`, ...players.map(p => `${p.name}: ${p.text}`));
+    }
+  });
+
   return lines.join('\n');
 }
 
@@ -1542,7 +1588,8 @@ const EXT_TYPES = ['REMATE', 'CORNER', 'FALTA'];
 function updateExtraLabel() {
   const { type, goalType } = currentEventContext;
   document.getElementById('extra-label').textContent = type === 'FALTA' ? 'A quién'
-    : goalType === 'Córner' ? 'Quién lo sacó' : 'Asistencia / quién sacó';
+    : goalType === 'Córner' || goalType === 'Falta' ? 'Quién sacó'
+    : goalType === 'Penalti' ? 'Quién sacó (si no es el rematador)' : 'Asistencia';
 }
 
 function setupExtraFields(team, type) {
@@ -1575,11 +1622,13 @@ function getExtraData(team, type, person, personId, detail) {
   } else {
     if (type === 'REMATE') {
       fields.shot = !currentEventContext.noShot;
-      detail = fields.shot ? `OCASIÓN de ${who}` : `OCASIÓN sin remate (${rosters[team].name})`;
+      fields.result = currentEventContext.result || '';
+      const outcome = fields.shot && fields.result ? ` · ${RESULTS[fields.result]}` : '';
+      detail = fields.shot ? `OCASIÓN de ${who}${outcome}` : `OCASIÓN sin remate (${person || rosters[team].name})`;
     }
-    const corner = currentEventContext.goalType === 'Córner';
+    const setPiece = SET_PIECES.includes(currentEventContext.goalType);
     if (second) {
-      fields.assistText = second.id === personId ? ' · Directo' : ` · ${corner ? 'Saca' : 'Asist'}: ${second.label}`;
+      fields.assistText = second.id === personId ? ' · Directo' : ` · ${setPiece ? 'Saca' : 'Asist'}: ${second.label}`;
     }
     detail += fields.assistText || '';
   }
@@ -1598,6 +1647,10 @@ function getStats() {
     ['Goles', ...count(own('GOL'))],
     ['Ocasiones', ...count((e, team) => e.team === team &&
       (e.type === 'REMATE' || (e.type === 'GOL' && (e.cardTeam || e.team) === team)))],
+    // Paradas: remates del rival detenidos por este equipo
+    ['Paradas', ...count((e, team) => e.type === 'REMATE' && e.team !== team && e.result === 'parada')],
+    ['Tiros fuera', ...count((e, team) => own('REMATE')(e, team) && e.result === 'fuera')],
+    ['Sin remate', ...count((e, team) => own('REMATE')(e, team) && !e.shot)],
     ['Córners', ...count(isCorner)],
     ['Córners rematados', ...count((e, team) => isCorner(e, team) && (e.type === 'GOL' || e.shot))],
     ['Faltas cometidas', ...count(own('FALTA'))],
@@ -1614,4 +1667,140 @@ function renderStats() {
   const row = (cells, tag) => `<tr>${cells.map(c => `<${tag}>${esc(c)}</${tag}>`).join('')}</tr>`;
   box.innerHTML = '<table>' + row(['Estadísticas', rosters.local.name, rosters.visitante.name], 'th') +
     getStats().map(r => row(r, 'td')).join('') + '</table>';
+
+  const playersBox = document.getElementById('summary-player-stats');
+  const tables = statTeams(summaryFilter).map(team => {
+      const players = getPlayerStats(team);
+      return players.length ? `<h4>${esc(rosters[team].name)}</h4>` + playerTable(players) : '';
+  }).join('');
+  // Sin datos de jugadores no se muestra el cuadro
+  playersBox.hidden = !tables;
+  playersBox.innerHTML = tables ? '<strong>Estadísticas individuales</strong>' + tables : '';
+}
+
+// --- ESTADÍSTICAS POR JUGADOR ---
+const statTeams = filter => (filter === 'local' || filter === 'visitante' ? [filter] : ['local', 'visitante']);
+
+// Minutos en el campo: cuenta lo jugado en cada fase (con añadido), cambios y expulsiones
+function getPlayedSeconds(team) {
+  const total = {};
+  const since = {};
+  let offset = 0;
+  const leave = (id, at) => {
+    if (since[id] === undefined) return;
+    total[id] = (total[id] || 0) + at - since[id];
+    delete since[id];
+  };
+  rosters[team].players.filter(p => p.status === 'T').forEach(p => { since[p.id] = 0; });
+  const yellows = {};
+  [1, 2, 3, 4].forEach(period => {
+    const start = PHASES[period].start * 60;
+    const events = matchState.events.filter(e => e.period === period)
+      .sort((a, b) => a.totalSeconds - b.totalSeconds);
+    let end = period === matchState.period ? getElapsedSeconds() : (matchState.savedClock?.[period] ?? start);
+    events.forEach(e => { end = Math.max(end, e.totalSeconds); });
+    events.forEach(e => {
+      if ((e.cardTeam || e.team) !== team) return;
+      const at = offset + Math.max(0, e.totalSeconds - start);
+      if (e.type === 'CAMBIO' && since[e.playerOutId] !== undefined) {
+        leave(e.playerOutId, at);
+        since[e.playerInId] = at;
+      } else if (e.type === 'ROJA') {
+        leave(e.personId, at);
+      } else if (e.type === 'AMARILLA' && e.personId) {
+        yellows[e.personId] = (yellows[e.personId] || 0) + 1;
+        if (yellows[e.personId] === 2) leave(e.personId, at);
+      }
+    });
+    offset += Math.max(0, end - start);
+  });
+  Object.keys(since).forEach(id => leave(id, offset));
+  return id => Math.round((total[id] || 0) / 60);
+}
+
+// Portero (demarcación POR) que estaba en el campo cuando ocurrió el evento
+function keeperAt(team, ev) {
+  const on = new Set(rosters[team].players.filter(p => p.status === 'T').map(p => p.id));
+  const yellows = {};
+  matchState.events
+    .filter(e => (e.cardTeam || e.team) === team &&
+      (e.period - ev.period || e.totalSeconds - ev.totalSeconds) < 0)
+    .sort((a, b) => (a.period - b.period) || (a.totalSeconds - b.totalSeconds))
+    .forEach(e => {
+      if (e.type === 'CAMBIO' && on.has(e.playerOutId)) {
+        on.delete(e.playerOutId);
+        on.add(e.playerInId);
+      } else if (e.type === 'ROJA') {
+        on.delete(e.personId);
+      } else if (e.type === 'AMARILLA' && e.personId) {
+        yellows[e.personId] = (yellows[e.personId] || 0) + 1;
+        if (yellows[e.personId] === 2) on.delete(e.personId);
+      }
+    });
+  return rosters[team].players.find(p => p.pos === 'POR' && on.has(p.id));
+}
+
+function getPlayerStats(team) {
+  const minutes = getPlayedSeconds(team);
+  return rosterSorted(team).map(p => {
+    const id = p.id;
+    const n = test => matchState.events.filter(test).length;
+    const mine = e => e.personId === id && (e.cardTeam || e.team) === team;
+    const gave = e => e.assistId === id && e.type !== 'FALTA' && (e.cardTeam || e.team) === team;
+    const goal = e => e.type === 'GOL' && e.team === team;
+    const shot = e => goal(e) || (e.type === 'REMATE' && e.shot);
+    const foul = e => e.type === 'FALTA';
+    const received = e => foul(e) && e.team !== team && e.assistId === id;
+    const yellow = n(e => e.type === 'AMARILLA' && mine(e));
+    const values = [
+      ['Goles', n(e => goal(e) && mine(e))],
+      // Pase en una jugada que acaba en ocasión o gol; un saque a balón parado no lo es
+      ['Asistencias', n(e => (e.type === 'GOL' || e.type === 'REMATE') && gave(e) &&
+        e.personId !== id && !SET_PIECES.includes(e.goalType))],
+      ['Remates', n(e => shot(e) && mine(e))],
+      ['Paradas', n(e => e.type === 'REMATE' && e.result === 'parada' && e.team !== team && keeperAt(team, e)?.id === id)],
+      ['Parados', n(e => e.type === 'REMATE' && e.result === 'parada' && mine(e))],
+      ['Fuera', n(e => e.type === 'REMATE' && e.result === 'fuera' && mine(e))],
+      ['Córners sacados', n(e => (e.goalType === 'Córner' || e.type === 'CORNER') && gave(e))],
+      ['Córners rematados', n(e => e.goalType === 'Córner' && shot(e) && mine(e))],
+      ['Faltas sacadas', n(e => e.goalType === 'Falta' && gave(e))],
+      ['Faltas rematadas', n(e => e.goalType === 'Falta' && shot(e) && mine(e))],
+      ['Faltas hechas', n(e => foul(e) && mine(e))],
+      ['Faltas recibidas', n(received)],
+      ['Penaltis cometidos', n(e => foul(e) && e.penalty && mine(e))],
+      ['Penaltis provocados', n(e => received(e) && e.penalty)],
+      ['Propia puerta', n(e => e.type === 'GOL' && e.team !== team && mine(e))],
+      ['Tanda marcados', n(e => e.type === 'PENALTI' && e.scored && mine(e))],
+      ['Tanda fallados', n(e => e.type === 'PENALTI' && !e.scored && mine(e))],
+      ['Amarillas', yellow],
+      ['Rojas', n(e => e.type === 'ROJA' && mine(e)) + (yellow >= 2 ? 1 : 0)]
+    ].filter(([, v]) => v);
+    const min = minutes(id);
+    if (!min && !values.length) return null;
+    return { name: playerLabel(p), min, values: Object.fromEntries(values), text: [`${min}'`, ...values.map(([k, v]) => `${k} ${v}`)].join(' · ') };
+  }).filter(Boolean);
+}
+
+// Columnas de la tabla: [dato, icono, abreviatura]
+const SET_PIECES = ['Córner', 'Falta', 'Penalti'];
+const STAT_COLS = [
+  ['Goles', '⚽', 'Gol'], ['Asistencias', '🅰️', 'Asi'],
+  ['Remates', '💥', 'Rem'], ['Paradas', '🧤', 'Pda'], ['Parados', '🛑', 'Par'], ['Fuera', '↗️', 'Fue'],
+  ['Córners sacados', '🚩', 'Sac'], ['Córners rematados', '🚩', 'Rem'],
+  ['Faltas sacadas', '👟', 'FSa'], ['Faltas rematadas', '👟', 'FRe'],
+  ['Faltas hechas', '✋', 'Hec'], ['Faltas recibidas', '🤕', 'Rec'],
+  ['Penaltis cometidos', '⚠️', 'PCo'], ['Penaltis provocados', '⚠️', 'PPr'],
+  ['Propia puerta', '🥅', 'PP'], ['Tanda marcados', '🎯', 'Sí'], ['Tanda fallados', '🎯', 'No'],
+  ['Amarillas', '🟨', ''], ['Rojas', '🟥', '']
+];
+
+// Solo se pintan las columnas con algún dato
+function playerTable(players) {
+  const cols = STAT_COLS.filter(([key]) => players.some(p => p.values[key]));
+  const head = '<th>Jugador</th><th title="Minutos jugados">⏱️<small>Min</small></th>' +
+    cols.map(([key, icon, short]) => `<th title="${key}">${icon}<small>${short}</small></th>`).join('');
+  const rows = players.map(p => `<tr><td>${esc(p.name)}</td><td>${p.min}</td>` +
+    cols.map(([key]) => `<td>${p.values[key] || ''}</td>`).join('') + '</tr>').join('');
+  const legend = ['⏱️ Minutos jugados', ...cols.map(([key, icon, short]) => `${icon} ${short ? short + ': ' : ''}${key}`)];
+  return `<div class="player-table"><table><tr>${head}</tr>${rows}</table></div><p class="legend">${legend.join(' · ')}</p>`;
 }

@@ -54,7 +54,7 @@ A partir de ese momento tendrás el icono **90'** en tu pantalla y la app funcio
 Al pulsar cualquiera de los botones de cada equipo se captura automáticamente el minuto exacto:
 
 * **Tipo de gol (opcional):** Falta, Córner, Penalti, Organizado, Transición o Intercepción. Un segundo toque lo desmarca.
-* **⚽ Gol:** Selecciona al jugador en el campo que ha marcado. Si ha sido en propia meta, activa también el botón rojo **Propia puerta** para que el tanto sume automáticamente al marcador del rival. Si el equipo no tiene jugadores en la lista, puedes guardar el gol o el penalti sin elegir autor. Si los tiene, es obligatorio elegir (salvo propia puerta).
+* **💥 Ocasión:** selecciona al rematador y marca el resultado: **⚽ Gol** (y **Propia puerta** si es en meta propia), **Parada**, **Fuera** o **Sin remate**. Si el equipo no tiene jugadores en la lista, puedes guardar el gol o el penalti sin elegir autor. Si los tiene, es obligatorio elegir (salvo propia puerta).
 * **🟨 Amarilla / 🟥 Roja:** Selecciona cualquier jugador convocado (titular, suplente o sustituido) o miembro del cuerpo técnico.
   * *Nota:* Si un jugador o técnico recibe **roja directa** o acumula **2 amarillas**, queda expulsado y desaparece automáticamente del resto de listas del partido.
 * **🔄 Cambio:** Puedes hacer hasta 7 a la vez. Elige los titulares que **salen** y los suplentes que **entran**: el primero que sale se cambia por el primero que entra, y así sucesivamente. Cada pareja queda como un evento propio, que puedes editar o borrar. El botón muestra las **ventanas** usadas (máximo 3, o 4 con prórroga). Los cambios con el reloj parado no cuentan, y los guardados con menos de un minuto de diferencia son una sola ventana.
@@ -65,9 +65,11 @@ Al pulsar cualquiera de los botones de cada equipo se captura automáticamente e
 
 * **Sin jugadores en la plantilla:** las tarjetas y los cambios se pueden guardar sin nombre. Para una segunda amarilla usa el botón **Doble amarilla** (no cuenta como roja directa); en los cambios elige de 1 a 7 jugadores, que cuentan como una sola ventana. Todo cuenta en las estadísticas, que incluyen los cambios y las ventanas usadas.
 
-* **⚽ Gol:** permite indicar la asistencia o quién sacó. El mismo jugador significa directo; **Nadie**, que no intervino nadie.
-* **💥 Ocasión:** rematador (o **Sin remate**), tipo de ocasión (opcional) y asistencia. No suma al marcador.
+* **Asistencia:** en cualquier ocasión o gol puedes indicar quién asistió o sacó. El mismo jugador significa directo; **Nadie**, que no intervino nadie.
 * **✋ Falta:** se pulsa en el equipo que la comete: quién, a quién y, con el botón **Es penalti**, si lo es.
+* **Por jugador:** con plantilla, el Resumen detalla minutos, goles, asistencias, remates, córners y faltas sacados y rematados, faltas, penaltis y tarjetas.
+* **Asistencias:** cuentan los pases en jugadas que acaban en ocasión o gol. Los saques de córner, falta y penalti no cuentan como asistencia.
+* **Paradas del portero:** se asignan al jugador con demarcación `POR` que esté en el campo en ese momento.
 * **Estadísticas:** salen al final del Resumen y del texto copiado. Las ocasiones incluyen los goles.
 * Para corregir el protagonista de una ocasión o falta, bórralo y anótalo de nuevo.
 
@@ -80,7 +82,7 @@ Al pulsar cualquiera de los botones de cada equipo se captura automáticamente e
   * **Borrar (`🗑️`):** Eliminar una acción errónea (recalcula el marcador y revierte cambios automáticamente).
   * **Filtrar por equipo:** pulsa Local o Visitante para ver solo sus eventos; vuelve a pulsarlo para ver ambos.
   * **Todo / Acta:** el tercer botón alterna entre la información completa y el acta, con los goles (incluida la tanda), tarjetas y cambios. Las estadísticas se ven en las dos vistas. Se combina con el filtro de equipo.
-  * **📋 Copiar:** Copia en texto plano lo que estás viendo, para pegarlo directamente en un grupo de WhatsApp.
-  * **⬇️ Guardar .txt:** Descarga el archivo con el partido completo, sin importar los filtros, para poder volver a cargarlo.
+  * **📋 Copiar:** Copia en texto plano lo que estás viendo, para pegarlo en WhatsApp.
+  * **⬇️ Guardar .txt:** descarga siempre el partido completo.
 * **🏁 Final:** Detiene el cronómetro, marca el partido como finalizado y descarga automáticamente en el teléfono el archivo del encuentro con formato `90'-AAAA-MM-DD_HH-MM.txt`.
 * **📂 Cargar (arriba a la derecha):** Permite abrir en cualquier otro momento un archivo `90'-....txt` guardado anteriormente para revisar el acta dentro de la aplicación.
